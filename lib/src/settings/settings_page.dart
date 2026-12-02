@@ -32,6 +32,13 @@ class SettingsPage extends StatelessWidget {
       ),
       body: Column(
         children: [
+          // Mejoras experimentales: arriba para encontrarlas sin recorrer todos los ajustes
+          ListTile(
+            onTap: () => Navigator.of(context).pushNamed(MejorasPage.routeName),
+            leading: const Icon(Icons.science_outlined),
+            title: const Text("Mejoras experimentales"),
+            subtitle: const Opacity(opacity: .7, child: Text("Activa funciones en pruebas")),
+          ),
           ListTile(
             leading: const Icon(Icons.invert_colors),
             title: Row(
@@ -188,12 +195,6 @@ class SettingsPage extends StatelessWidget {
               opacity: .7,
               child: Text(AppLocalizations.of(context)!.fontsManagerDetails),
             ),
-          ),
-          ListTile(
-            onTap: () => Navigator.of(context).pushNamed(MejorasPage.routeName),
-            leading: const Icon(Icons.science_outlined),
-            title: const Text("Mejoras experimentales"),
-            subtitle: const Opacity(opacity: .7, child: Text("Activa funciones en pruebas")),
           ),
           ListTile(
             title: Text(AppLocalizations.of(context)!.clearCache),
