@@ -21,6 +21,8 @@ class MejorasFlags {
 
   static const miniaturasResilientes = "miniaturas_resilientes";
 
+  static const etiquetasStickersAccesibles = "etiquetas_stickers_accesibles";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -31,6 +33,11 @@ class MejorasFlags {
       miniaturasResilientes,
       "Miniaturas resilientes",
       "Si falta el archivo de un sticker, la cuadrícula del pack muestra un icono en lugar de un error.",
+    ),
+    Mejora(
+      etiquetasStickersAccesibles,
+      "Stickers accesibles con TalkBack",
+      "Los stickers y el botón de añadir del pack se anuncian con su posición y su función.",
     ),
   ];
 

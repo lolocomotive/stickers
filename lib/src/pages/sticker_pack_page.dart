@@ -32,13 +32,20 @@ class StickerPackPage extends StatefulWidget {
 
 class StickerPackPageState extends State<StickerPackPage> {
   bool _miniaturasResilientes = false;
+  bool _etiquetasAccesibles = false;
 
   @override
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((prefs) {
       final activo = MejorasFlags.isEnabled(prefs, MejorasFlags.miniaturasResilientes);
-      if (mounted && activo) setState(() => _miniaturasResilientes = true);
+      final etiquetas = MejorasFlags.isEnabled(prefs, MejorasFlags.etiquetasStickersAccesibles);
+      if (mounted && (activo || etiquetas)) {
+        setState(() {
+          _miniaturasResilientes = activo;
+          _etiquetasAccesibles = etiquetas;
+        });
+      }
     });
   }
 
@@ -93,7 +100,7 @@ class StickerPackPageState extends State<StickerPackPage> {
                     itemBuilder: (context, index) {
                       if (index == widget.pack.stickers.length) {
                         bool disabled = widget.pack.stickers.length >= 30;
-                        return Container(
+                        final addTile = Container(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(
@@ -111,8 +118,17 @@ class StickerPackPageState extends State<StickerPackPage> {
                             ),
                           ),
                         );
+                        if (!_etiquetasAccesibles) return addTile;
+                        return Semantics(
+                          button: true,
+                          enabled: !disabled,
+                          label: etiquetaAnadirSticker(widget.pack.stickers.length),
+                          excludeSemantics: true,
+                          onTap: disabled ? null : () => _createSticker(index),
+                          child: addTile,
+                        );
                       }
-                      return Container(
+                      final tile = Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(24),
                           color: Color.lerp(Theme.of(context).colorScheme.primary,
@@ -150,6 +166,19 @@ class StickerPackPageState extends State<StickerPackPage> {
                                   },
                                 ),
                               ),
+                      );
+                      if (!_etiquetasAccesibles) return tile;
+                      return Semantics(
+                        button: true,
+                        label: etiquetaSticker(index, widget.pack.stickers.length),
+                        excludeSemantics: true,
+                        onTap: () {
+                          showDialog(
+                            context: context,
+                            builder: ((context) => EditStickerDialog(widget.pack, index)),
+                          ).then((_) => setState(() {}));
+                        },
+                        child: tile,
                       );
                     }),
               ),
@@ -237,3 +266,10 @@ class StickerPackPageState extends State<StickerPackPage> {
     }
   }
 }
+
+/// Etiqueta de accesibilidad de un sticker (posición base 0 → "Sticker 1 de N").
+String etiquetaSticker(int index, int total) => "Sticker ${index + 1} de $total. Toca para editar";
+
+/// Etiqueta del botón de añadir sticker según cuántos hay ya (máximo 30).
+String etiquetaAnadirSticker(int total) =>
+    total >= 30 ? "Añadir sticker, no disponible: el pack ya tiene 30" : "Añadir sticker, $total de 30";
