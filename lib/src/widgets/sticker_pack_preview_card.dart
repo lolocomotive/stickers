@@ -9,7 +9,9 @@ import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/dialogs/delete_confirm_dialog.dart';
 import 'package:stickers/src/dialogs/edit_pack_dialog.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:stickers/src/pages/sticker_pack_page.dart';
 
 class StickerPackPreviewCard extends StatefulWidget {
@@ -23,6 +25,18 @@ class StickerPackPreviewCard extends StatefulWidget {
 }
 
 class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
+  bool _resumen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((prefs) {
+      if (mounted && MejorasFlags.isEnabled(prefs, MejorasFlags.resumenStickersEnPacks)) {
+        setState(() => _resumen = true);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final Color surface = ElevationOverlay.applySurfaceTint(
@@ -45,7 +59,9 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
               title: Text(widget.pack.title),
               subtitle: Opacity(
                 opacity: .8,
-                child: Text(widget.pack.author),
+                child: _resumen
+                    ? Text("${widget.pack.author}\n${resumenStickers(widget.pack.stickers.length)}")
+                    : Text(widget.pack.author),
               ),
               leading: widget.pack.stickers.isEmpty
                   ? null
@@ -136,4 +152,13 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
       ),
     );
   }
+}
+
+/// Resumen del número de stickers de un pack (WhatsApp exige entre 3 y 30).
+String resumenStickers(int total) {
+  if (total == 0) return "Sin stickers · faltan 3 para WhatsApp";
+  final s = total == 1 ? "1 sticker" : "$total stickers";
+  if (total < 3) return "$s · faltan ${3 - total} para WhatsApp";
+  if (total >= 30) return "$s · pack completo";
+  return "$s de 30";
 }

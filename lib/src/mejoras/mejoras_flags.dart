@@ -23,6 +23,8 @@ class MejorasFlags {
 
   static const etiquetasStickersAccesibles = "etiquetas_stickers_accesibles";
 
+  static const resumenStickersEnPacks = "resumen_stickers_en_packs";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -38,6 +40,11 @@ class MejorasFlags {
       etiquetasStickersAccesibles,
       "Stickers accesibles con TalkBack",
       "Los stickers y el botón de añadir del pack se anuncian con su posición y su función.",
+    ),
+    Mejora(
+      resumenStickersEnPacks,
+      "Resumen de stickers en la lista de packs",
+      "Cada pack muestra cuántos stickers tiene y cuántos faltan para poder añadirlo a WhatsApp.",
     ),
   ];
 
