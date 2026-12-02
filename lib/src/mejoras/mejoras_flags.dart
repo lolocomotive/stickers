@@ -19,11 +19,18 @@ class MejorasFlags {
 
   static const tituloPorDefectoPersistente = "titulo_por_defecto_persistente";
 
+  static const miniaturasResilientes = "miniaturas_resilientes";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
       "Recordar el título por defecto",
       "El título por defecto del modo rápido se conserva al reiniciar la app.",
+    ),
+    Mejora(
+      miniaturasResilientes,
+      "Miniaturas resilientes",
+      "Si falta el archivo de un sticker, la cuadrícula del pack muestra un icono en lugar de un error.",
     ),
   ];
 

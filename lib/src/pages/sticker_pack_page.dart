@@ -12,7 +12,9 @@ import 'package:stickers/src/dialogs/edit_pack_dialog.dart';
 import 'package:stickers/src/dialogs/edit_sticker_dialog.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/media_router.dart';
+import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:stickers/src/pages/default_page.dart';
 import 'package:stickers/src/util.dart';
 
@@ -29,6 +31,17 @@ class StickerPackPage extends StatefulWidget {
 }
 
 class StickerPackPageState extends State<StickerPackPage> {
+  bool _miniaturasResilientes = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((prefs) {
+      final activo = MejorasFlags.isEnabled(prefs, MejorasFlags.miniaturasResilientes);
+      if (mounted && activo) setState(() => _miniaturasResilientes = true);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -120,7 +133,13 @@ class StickerPackPageState extends State<StickerPackPage> {
                             : CustomPaint(
                                 painter: CheckerPainter(context),
                                 child: GestureDetector(
-                                  child: Image.file(File(widget.pack.stickers[index].source)),
+                                  child: Image.file(
+                                    File(widget.pack.stickers[index].source),
+                                    errorBuilder: _miniaturasResilientes
+                                        ? (context, error, stackTrace) =>
+                                            const Center(child: Icon(Icons.broken_image, size: 40))
+                                        : null,
+                                  ),
                                   onTap: () {
                                     showDialog(
                                       context: context,
