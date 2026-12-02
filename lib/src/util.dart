@@ -36,6 +36,8 @@ Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext cont
   try {
     await pack.sendToWhatsapp();
   } on WhatsappStickersAlreadyAddedException catch (_) {
+  } on WhatsappStickersCancelledException catch (_) {
+    // El usuario canceló en WhatsApp: no es un error.
   } on WhatsappStickersException catch (e, st) {
     showDialog(
       context: navigatorKey.currentContext!,
