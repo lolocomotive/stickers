@@ -27,6 +27,8 @@ class MejorasFlags {
 
   static const confirmarBorradoSticker = "confirmar_borrado_sticker";
 
+  static const versionPackPersistente = "version_pack_persistente";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -52,6 +54,11 @@ class MejorasFlags {
       confirmarBorradoSticker,
       "Confirmar antes de borrar un sticker",
       "Pide confirmación al borrar un sticker para no perderlo por un toque accidental.",
+    ),
+    Mejora(
+      versionPackPersistente,
+      "Actualizar el pack en WhatsApp tras editarlo",
+      "La versión del pack se guarda al editarlo, para que WhatsApp reciba los cambios aunque cierres la app.",
     ),
   ];
 

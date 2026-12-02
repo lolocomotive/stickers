@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -6,7 +7,9 @@ import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_validator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
 
 class StickerPack {
@@ -80,6 +83,16 @@ class StickerPack {
   void onEdit() {
     savePacks(packs);
     imageDataVersion = (int.parse(imageDataVersion) + 1).toString();
+    persistirVersion();
+  }
+
+  /// Mejora: onEdit() guardaba packs.json ANTES de subir imageDataVersion, de modo que la
+  /// versión nueva no llegaba al disco hasta el siguiente guardado y, si se cerraba la app,
+  /// WhatsApp veía la versión antigua y no actualizaba el pack. Con el flag se guarda de nuevo.
+  Future<void> persistirVersion() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!MejorasFlags.isEnabled(prefs, MejorasFlags.versionPackPersistente)) return;
+    await File("$packsDir/packs.json").writeAsString(jsonEncode(packs.map((p) => p.toJson()).toList()));
   }
 
   Map<String, Object?> toJson() {
