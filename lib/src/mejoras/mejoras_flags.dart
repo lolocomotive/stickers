@@ -1,0 +1,35 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Una mejora experimental que el usuario puede activar desde la app.
+class Mejora {
+  const Mejora(this.clave, this.titulo, this.descripcion);
+
+  final String clave;
+  final String titulo;
+  final String descripcion;
+}
+
+/// Registro de mejoras experimentales y su estado (apagadas por defecto).
+///
+/// Se guardan en las SharedPreferences con el prefijo [prefijo].
+class MejorasFlags {
+  MejorasFlags._();
+
+  static const prefijo = "mejoras_flags.";
+
+  static const tituloPorDefectoPersistente = "titulo_por_defecto_persistente";
+
+  static const mejoras = <Mejora>[
+    Mejora(
+      tituloPorDefectoPersistente,
+      "Recordar el título por defecto",
+      "El título por defecto del modo rápido se conserva al reiniciar la app.",
+    ),
+  ];
+
+  static bool isEnabled(SharedPreferences prefs, String clave) => prefs.getBool("$prefijo$clave") ?? false;
+
+  static Future<void> setEnabled(SharedPreferences prefs, String clave, bool valor) async {
+    await prefs.setBool("$prefijo$clave", valor);
+  }
+}

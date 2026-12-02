@@ -8,6 +8,7 @@ import 'package:stickers/src/app.dart';
 import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/dialogs/edit_quickmode_defaults_dialog.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/mejoras/mejoras_page.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'settings_controller.dart';
@@ -187,6 +188,12 @@ class SettingsPage extends StatelessWidget {
               opacity: .7,
               child: Text(AppLocalizations.of(context)!.fontsManagerDetails),
             ),
+          ),
+          ListTile(
+            onTap: () => Navigator.of(context).pushNamed(MejorasPage.routeName),
+            leading: const Icon(Icons.science_outlined),
+            title: const Text("Mejoras experimentales"),
+            subtitle: const Opacity(opacity: .7, child: Text("Activa funciones en pruebas")),
           ),
           ListTile(
             title: Text(AppLocalizations.of(context)!.clearCache),
