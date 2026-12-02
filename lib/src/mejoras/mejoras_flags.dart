@@ -25,6 +25,8 @@ class MejorasFlags {
 
   static const resumenStickersEnPacks = "resumen_stickers_en_packs";
 
+  static const confirmarBorradoSticker = "confirmar_borrado_sticker";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -45,6 +47,11 @@ class MejorasFlags {
       resumenStickersEnPacks,
       "Resumen de stickers en la lista de packs",
       "Cada pack muestra cuántos stickers tiene y cuántos faltan para poder añadirlo a WhatsApp.",
+    ),
+    Mejora(
+      confirmarBorradoSticker,
+      "Confirmar antes de borrar un sticker",
+      "Pide confirmación al borrar un sticker para no perderlo por un toque accidental.",
     ),
   ];
 

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/checker_painter.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
+import 'package:stickers/src/mejoras/mejoras_flags.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class EditStickerDialog extends StatefulWidget {
   final StickerPack pack;
@@ -19,11 +21,16 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
   final formKey = GlobalKey<FormState>();
   final controller = TextEditingController();
   bool valid = true;
+  bool _confirmarBorrado = false;
 
   @override
   void initState() {
     super.initState();
     controller.text = widget.pack.stickers[widget.index].emojis.join();
+    SharedPreferences.getInstance().then((prefs) {
+      final activo = MejorasFlags.isEnabled(prefs, MejorasFlags.confirmarBorradoSticker);
+      if (mounted && activo) setState(() => _confirmarBorrado = activo);
+    });
   }
 
   @override
@@ -73,7 +80,12 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         TextButton(
-                          onPressed: () {
+                          onPressed: () async {
+                            if (_confirmarBorrado) {
+                              final ok = await showDialog<bool>(
+                                  context: context, builder: (_) => const ConfirmarBorradoStickerDialog());
+                              if (ok != true || !context.mounted) return;
+                            }
                             Navigator.of(context).pop();
                             File(widget.pack.stickers[widget.index].source).delete();
                             widget.pack.stickers.removeAt(widget.index);
@@ -122,5 +134,27 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
       }
     }
     return null;
+  }
+}
+
+/// Pregunta si se quiere borrar el sticker (devuelve true al confirmar).
+class ConfirmarBorradoStickerDialog extends StatelessWidget {
+  const ConfirmarBorradoStickerDialog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: const Text("¿Borrar este sticker?"),
+      content: const Text("Se eliminará del pack y no se podrá recuperar."),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.cancel)),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l.delete),
+        ),
+      ],
+    );
   }
 }
