@@ -17,4 +17,10 @@ void main() {
     await MejorasFlags.setEnabled(prefs, MejorasFlags.tituloPorDefectoPersistente, true);
     expect(MejorasFlags.isEnabled(prefs, MejorasFlags.tituloPorDefectoPersistente), isTrue);
   });
+
+  test('las claves registradas son únicas', () {
+    final claves = MejorasFlags.mejoras.map((m) => m.clave).toSet();
+    expect(claves.length, MejorasFlags.mejoras.length);
+    expect(claves, contains(MejorasFlags.miniaturasResilientes));
+  });
 }
