@@ -11,6 +11,7 @@ import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/media_kind.dart';
 import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/edit_page.dart';
+import 'package:stickers/src/mejoras/mejoras_page.dart';
 import 'package:stickers/src/pages/fonts_manager_page.dart';
 import 'package:stickers/src/pages/select_pack_page.dart';
 import 'package:stickers/src/pages/sticker_pack_page.dart';
@@ -150,6 +151,8 @@ class StickersAppState extends State<StickersApp> {
                 switch (routeSettings.name) {
                   case FontsManagerPage.routeName:
                     return FontsManagerPage();
+                  case MejorasPage.routeName:
+                    return const MejorasPage();
                   case SettingsPage.routeName:
                     return SettingsPage(controller: widget.settingsController);
                   case VideoCropPage.routeName:

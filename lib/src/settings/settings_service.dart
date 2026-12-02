@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stickers/src/mejoras/mejoras_flags.dart';
 
 /// A service that stores and retrieves user settings.
 ///
@@ -33,7 +34,14 @@ class SettingsService {
 
   Future<bool> googleFonts() async => _prefs.getBool("googleFonts") ?? false;
 
-  Future<String> defaultTitle() async => _prefs.getString("defaultPackName") ?? "New sticker pack";
+  Future<String> defaultTitle() async {
+    // Mejora: updateDefaultTitle guarda en "defaultTitle", pero antes se leía "defaultPackName".
+    if (MejorasFlags.isEnabled(_prefs, MejorasFlags.tituloPorDefectoPersistente)) {
+      final guardado = _prefs.getString("defaultTitle");
+      if (guardado != null) return guardado;
+    }
+    return _prefs.getString("defaultPackName") ?? "New sticker pack";
+  }
 
   Future<String> defaultAuthor() async => _prefs.getString("defaultAuthor") ?? "auto-generated";
 
