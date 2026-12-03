@@ -39,6 +39,8 @@ class MejorasFlags {
 
   static const compartirSticker = "compartir_sticker";
 
+  static const deshacerBorradoPack = "deshacer_borrado_pack";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -94,6 +96,11 @@ class MejorasFlags {
       compartirSticker,
       "Compartir un sticker suelto",
       "Al editar un sticker aparece un botón para enviarlo a otra app sin exportar todo el pack.",
+    ),
+    Mejora(
+      deshacerBorradoPack,
+      "Deshacer el borrado de un pack",
+      "Al borrar un pack aparece un aviso con «Deshacer» durante unos segundos antes de eliminar sus archivos.",
     ),
   ];
 
