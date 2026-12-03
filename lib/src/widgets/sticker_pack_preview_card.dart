@@ -26,13 +26,20 @@ class StickerPackPreviewCard extends StatefulWidget {
 
 class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
   bool _resumen = false;
+  bool _duplicar = false;
 
   @override
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((prefs) {
-      if (mounted && MejorasFlags.isEnabled(prefs, MejorasFlags.resumenStickersEnPacks)) {
-        setState(() => _resumen = true);
+      if (!mounted) return;
+      final r = MejorasFlags.isEnabled(prefs, MejorasFlags.resumenStickersEnPacks);
+      final d = MejorasFlags.isEnabled(prefs, MejorasFlags.duplicarPackFlag);
+      if (r || d) {
+        setState(() {
+          _resumen = r;
+          _duplicar = d;
+        });
       }
     });
   }
@@ -84,6 +91,24 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (_duplicar)
+                    IconButton(
+                      tooltip: "Duplicar pack",
+                      icon: const Icon(Icons.copy),
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          final copia = await duplicarPack(widget.pack, packsDir);
+                          packs.add(copia);
+                          savePacks(packs);
+                          widget.deleteCallback();
+                          messenger.showSnackBar(SnackBar(content: Text("Creada «${copia.title}»")));
+                        } catch (e) {
+                          debugPrint("No se pudo duplicar: $e");
+                          messenger.showSnackBar(const SnackBar(content: Text("No se pudo duplicar el pack")));
+                        }
+                      },
+                    ),
                   IconButton(
                       tooltip: AppLocalizations.of(context)!.edit,
                       icon: const Icon(Icons.edit),

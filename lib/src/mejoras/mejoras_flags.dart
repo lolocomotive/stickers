@@ -31,6 +31,8 @@ class MejorasFlags {
 
   static const packsAPruebaDeCortes = "packs_a_prueba_de_cortes";
 
+  static const duplicarPackFlag = "duplicar_pack";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -66,6 +68,11 @@ class MejorasFlags {
       packsAPruebaDeCortes,
       "Proteger tus packs ante cierres inesperados",
       "Guarda la lista de packs de forma segura y, si el archivo se corrompe, recupera la copia anterior en lugar de perderlos.",
+    ),
+    Mejora(
+      duplicarPackFlag,
+      "Duplicar un pack",
+      "Añade un botón en cada pack para crear una copia y probar cambios sin tocar el original.",
     ),
   ];
 

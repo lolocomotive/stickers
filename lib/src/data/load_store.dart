@@ -70,6 +70,41 @@ Future<List<StickerPack>> leerPacksSeguro(File input) async {
   return List.empty(growable: true);
 }
 
+/// Crea una copia independiente de [original] dentro de [baseDir] (con sus ficheros),
+/// con título "<título> (copia)" y un id nuevo. No la añade a ninguna lista.
+Future<StickerPack> duplicarPack(StickerPack original, String baseDir) async {
+  var id = "pack_${DateTime.timestamp().millisecondsSinceEpoch}";
+  while (await Directory("$baseDir/$id").exists()) {
+    id = "${id}_";
+  }
+  final dir = Directory("$baseDir/$id");
+  await dir.create(recursive: true);
+  final stickers = <Sticker>[];
+  for (var i = 0; i < original.stickers.length; i++) {
+    final s = original.stickers[i];
+    final dest = "${dir.path}/copy_$i.${s.source.split('.').last}";
+    await File(s.source).copy(dest);
+    stickers.add(Sticker(dest, List<String>.from(s.emojis)));
+  }
+  String? tray;
+  if (original.trayIcon != null) {
+    tray = "${dir.path}/copy_tray.${original.trayIcon!.split('.').last}";
+    await File(original.trayIcon!).copy(tray);
+  }
+  return StickerPack(
+    "${original.title} (copia)",
+    original.author,
+    id,
+    stickers,
+    "1",
+    original.animated,
+    trayIcon: tray,
+    publisherWebsite: original.publisherWebsite,
+    privacyPolicyWebsite: original.privacyPolicyWebsite,
+    licenseAgreementWebsite: original.licenseAgreementWebsite,
+  );
+}
+
 Future<void> exportPack(StickerPack pack) async {
   Stopwatch sw = Stopwatch()..start();
   Directory exportDir = Directory(exportCacheDir);
