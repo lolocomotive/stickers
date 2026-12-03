@@ -22,6 +22,8 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
   final controller = TextEditingController();
   bool valid = true;
   bool _confirmarBorrado = false;
+  bool _reordenar = false;
+  bool _comoIcono = false;
 
   @override
   void initState() {
@@ -29,7 +31,15 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
     controller.text = widget.pack.stickers[widget.index].emojis.join();
     SharedPreferences.getInstance().then((prefs) {
       final activo = MejorasFlags.isEnabled(prefs, MejorasFlags.confirmarBorradoSticker);
-      if (mounted && activo) setState(() => _confirmarBorrado = activo);
+      final reordenar = MejorasFlags.isEnabled(prefs, MejorasFlags.reordenarStickers);
+      final icono = MejorasFlags.isEnabled(prefs, MejorasFlags.stickerComoIcono);
+      if (mounted && (activo || reordenar || icono)) {
+        setState(() {
+          _confirmarBorrado = activo;
+          _reordenar = reordenar;
+          _comoIcono = icono;
+        });
+      }
     });
   }
 
@@ -56,6 +66,34 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                 child: Image.file(File(widget.pack.stickers[widget.index].source)),
               ),
             ),
+            if (_reordenar)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: "Mover antes",
+                    onPressed: widget.index > 0 ? () => _mover(widget.index - 1) : null,
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                  Text("${widget.index + 1} / ${widget.pack.stickers.length}"),
+                  IconButton(
+                    tooltip: "Mover después",
+                    onPressed: widget.index < widget.pack.stickers.length - 1
+                        ? () => _mover(widget.index + 1)
+                        : null,
+                    icon: const Icon(Icons.arrow_forward),
+                  ),
+                ],
+              ),
+            if (_comoIcono)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: TextButton.icon(
+                  onPressed: _usarComoIcono,
+                  icon: const Icon(Icons.account_circle_outlined),
+                  label: const Text("Usar como icono del pack"),
+                ),
+              ),
             Form(
               key: formKey,
               autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -120,6 +158,21 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
     );
   }
 
+  void _usarComoIcono() {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = usarStickerComoIcono(widget.pack, widget.index);
+    if (ok) widget.pack.onEdit();
+    Navigator.of(context).pop();
+    messenger.showSnackBar(SnackBar(
+        content: Text(ok ? "Icono del pack actualizado" : "No se pudo usar este sticker como icono")));
+  }
+
+  void _mover(int destino) {
+    moverSticker(widget.pack.stickers, widget.index, destino);
+    widget.pack.onEdit();
+    Navigator.of(context).pop();
+  }
+
   String? validator(String? value) {
     if (value == null || value.isEmpty) {
       return AppLocalizations.of(context)!.pleaseProvideAtLeastOneEmoji;
@@ -156,5 +209,27 @@ class ConfirmarBorradoStickerDialog extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// Mueve el elemento de [desde] a la posición [hasta]. Devuelve false si algún índice no es válido.
+bool moverSticker<T>(List<T> lista, int desde, int hasta) {
+  if (desde < 0 || desde >= lista.length || hasta < 0 || hasta >= lista.length) return false;
+  if (desde == hasta) return true;
+  lista.insert(hasta, lista.removeAt(desde));
+  return true;
+}
+
+/// Copia el sticker [index] como icono del pack. Devuelve false si el archivo no existe o falla la copia.
+bool usarStickerComoIcono(StickerPack pack, int index) {
+  if (index < 0 || index >= pack.stickers.length) return false;
+  final origen = pack.stickers[index].source;
+  if (!File(origen).existsSync()) return false;
+  try {
+    pack.setTray(origen);
+    return true;
+  } on Exception catch (e) {
+    debugPrint("No se pudo fijar el icono: $e");
+    return false;
   }
 }

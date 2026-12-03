@@ -33,6 +33,10 @@ class MejorasFlags {
 
   static const duplicarPackFlag = "duplicar_pack";
 
+  static const reordenarStickers = "reordenar_stickers";
+
+  static const stickerComoIcono = "sticker_como_icono";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -73,6 +77,16 @@ class MejorasFlags {
       duplicarPackFlag,
       "Duplicar un pack",
       "Añade un botón en cada pack para crear una copia y probar cambios sin tocar el original.",
+    ),
+    Mejora(
+      reordenarStickers,
+      "Reordenar los stickers de un pack",
+      "Al editar un sticker aparecen flechas para moverlo antes o después dentro del pack.",
+    ),
+    Mejora(
+      stickerComoIcono,
+      "Usar un sticker como icono del pack",
+      "Al editar un sticker aparece un botón para elegirlo como icono del pack en WhatsApp.",
     ),
   ];
 
