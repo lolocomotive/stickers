@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/checker_painter.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
@@ -24,6 +25,7 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
   bool _confirmarBorrado = false;
   bool _reordenar = false;
   bool _comoIcono = false;
+  bool _compartir = false;
 
   @override
   void initState() {
@@ -33,11 +35,13 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
       final activo = MejorasFlags.isEnabled(prefs, MejorasFlags.confirmarBorradoSticker);
       final reordenar = MejorasFlags.isEnabled(prefs, MejorasFlags.reordenarStickers);
       final icono = MejorasFlags.isEnabled(prefs, MejorasFlags.stickerComoIcono);
-      if (mounted && (activo || reordenar || icono)) {
+      final compartir = MejorasFlags.isEnabled(prefs, MejorasFlags.compartirSticker);
+      if (mounted && (activo || reordenar || icono || compartir)) {
         setState(() {
           _confirmarBorrado = activo;
           _reordenar = reordenar;
           _comoIcono = icono;
+          _compartir = compartir;
         });
       }
     });
@@ -92,6 +96,15 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                   onPressed: _usarComoIcono,
                   icon: const Icon(Icons.account_circle_outlined),
                   label: const Text("Usar como icono del pack"),
+                ),
+              ),
+            if (_compartir)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: TextButton.icon(
+                  onPressed: _compartirSticker,
+                  icon: const Icon(Icons.share),
+                  label: const Text("Compartir sticker"),
                 ),
               ),
             Form(
@@ -167,6 +180,21 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
         content: Text(ok ? "Icono del pack actualizado" : "No se pudo usar este sticker como icono")));
   }
 
+  Future<void> _compartirSticker() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final origen = widget.pack.stickers[widget.index].source;
+    if (!File(origen).existsSync()) {
+      messenger.showSnackBar(const SnackBar(content: Text("No se encontró el archivo del sticker")));
+      return;
+    }
+    try {
+      await SharePlus.instance.share(ShareParams(files: [XFile(origen, mimeType: mimeTypeSticker(origen))]));
+    } catch (e) {
+      debugPrint("No se pudo compartir: $e");
+      messenger.showSnackBar(const SnackBar(content: Text("No se pudo compartir el sticker")));
+    }
+  }
+
   void _mover(int destino) {
     moverSticker(widget.pack.stickers, widget.index, destino);
     widget.pack.onEdit();
@@ -231,5 +259,20 @@ bool usarStickerComoIcono(StickerPack pack, int index) {
   } on Exception catch (e) {
     debugPrint("No se pudo fijar el icono: $e");
     return false;
+  }
+}
+
+/// Tipo MIME de un fichero de sticker según su extensión (por defecto WebP).
+String mimeTypeSticker(String ruta) {
+  switch (ruta.split('.').last.toLowerCase()) {
+    case 'png':
+      return 'image/png';
+    case 'gif':
+      return 'image/gif';
+    case 'jpg':
+    case 'jpeg':
+      return 'image/jpeg';
+    default:
+      return 'image/webp';
   }
 }
