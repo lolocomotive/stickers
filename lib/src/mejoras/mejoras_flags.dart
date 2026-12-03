@@ -37,6 +37,8 @@ class MejorasFlags {
 
   static const stickerComoIcono = "sticker_como_icono";
 
+  static const compartirSticker = "compartir_sticker";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -87,6 +89,11 @@ class MejorasFlags {
       stickerComoIcono,
       "Usar un sticker como icono del pack",
       "Al editar un sticker aparece un botón para elegirlo como icono del pack en WhatsApp.",
+    ),
+    Mejora(
+      compartirSticker,
+      "Compartir un sticker suelto",
+      "Al editar un sticker aparece un botón para enviarlo a otra app sin exportar todo el pack.",
     ),
   ];
 
