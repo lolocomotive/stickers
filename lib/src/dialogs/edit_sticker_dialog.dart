@@ -23,6 +23,7 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
   bool valid = true;
   bool _confirmarBorrado = false;
   bool _reordenar = false;
+  bool _comoIcono = false;
 
   @override
   void initState() {
@@ -31,10 +32,12 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
     SharedPreferences.getInstance().then((prefs) {
       final activo = MejorasFlags.isEnabled(prefs, MejorasFlags.confirmarBorradoSticker);
       final reordenar = MejorasFlags.isEnabled(prefs, MejorasFlags.reordenarStickers);
-      if (mounted && (activo || reordenar)) {
+      final icono = MejorasFlags.isEnabled(prefs, MejorasFlags.stickerComoIcono);
+      if (mounted && (activo || reordenar || icono)) {
         setState(() {
           _confirmarBorrado = activo;
           _reordenar = reordenar;
+          _comoIcono = icono;
         });
       }
     });
@@ -81,6 +84,15 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                     icon: const Icon(Icons.arrow_forward),
                   ),
                 ],
+              ),
+            if (_comoIcono)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: TextButton.icon(
+                  onPressed: _usarComoIcono,
+                  icon: const Icon(Icons.account_circle_outlined),
+                  label: const Text("Usar como icono del pack"),
+                ),
               ),
             Form(
               key: formKey,
@@ -146,6 +158,15 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
     );
   }
 
+  void _usarComoIcono() {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = usarStickerComoIcono(widget.pack, widget.index);
+    if (ok) widget.pack.onEdit();
+    Navigator.of(context).pop();
+    messenger.showSnackBar(SnackBar(
+        content: Text(ok ? "Icono del pack actualizado" : "No se pudo usar este sticker como icono")));
+  }
+
   void _mover(int destino) {
     moverSticker(widget.pack.stickers, widget.index, destino);
     widget.pack.onEdit();
@@ -197,4 +218,18 @@ bool moverSticker<T>(List<T> lista, int desde, int hasta) {
   if (desde == hasta) return true;
   lista.insert(hasta, lista.removeAt(desde));
   return true;
+}
+
+/// Copia el sticker [index] como icono del pack. Devuelve false si el archivo no existe o falla la copia.
+bool usarStickerComoIcono(StickerPack pack, int index) {
+  if (index < 0 || index >= pack.stickers.length) return false;
+  final origen = pack.stickers[index].source;
+  if (!File(origen).existsSync()) return false;
+  try {
+    pack.setTray(origen);
+    return true;
+  } on Exception catch (e) {
+    debugPrint("No se pudo fijar el icono: $e");
+    return false;
+  }
 }

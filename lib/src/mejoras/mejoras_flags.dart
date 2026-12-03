@@ -35,6 +35,8 @@ class MejorasFlags {
 
   static const reordenarStickers = "reordenar_stickers";
 
+  static const stickerComoIcono = "sticker_como_icono";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -80,6 +82,11 @@ class MejorasFlags {
       reordenarStickers,
       "Reordenar los stickers de un pack",
       "Al editar un sticker aparecen flechas para moverlo antes o después dentro del pack.",
+    ),
+    Mejora(
+      stickerComoIcono,
+      "Usar un sticker como icono del pack",
+      "Al editar un sticker aparece un botón para elegirlo como icono del pack en WhatsApp.",
     ),
   ];
 
