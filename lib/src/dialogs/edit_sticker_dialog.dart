@@ -22,6 +22,7 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
   final controller = TextEditingController();
   bool valid = true;
   bool _confirmarBorrado = false;
+  bool _reordenar = false;
 
   @override
   void initState() {
@@ -29,7 +30,13 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
     controller.text = widget.pack.stickers[widget.index].emojis.join();
     SharedPreferences.getInstance().then((prefs) {
       final activo = MejorasFlags.isEnabled(prefs, MejorasFlags.confirmarBorradoSticker);
-      if (mounted && activo) setState(() => _confirmarBorrado = activo);
+      final reordenar = MejorasFlags.isEnabled(prefs, MejorasFlags.reordenarStickers);
+      if (mounted && (activo || reordenar)) {
+        setState(() {
+          _confirmarBorrado = activo;
+          _reordenar = reordenar;
+        });
+      }
     });
   }
 
@@ -56,6 +63,25 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                 child: Image.file(File(widget.pack.stickers[widget.index].source)),
               ),
             ),
+            if (_reordenar)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: "Mover antes",
+                    onPressed: widget.index > 0 ? () => _mover(widget.index - 1) : null,
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                  Text("${widget.index + 1} / ${widget.pack.stickers.length}"),
+                  IconButton(
+                    tooltip: "Mover después",
+                    onPressed: widget.index < widget.pack.stickers.length - 1
+                        ? () => _mover(widget.index + 1)
+                        : null,
+                    icon: const Icon(Icons.arrow_forward),
+                  ),
+                ],
+              ),
             Form(
               key: formKey,
               autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -120,6 +146,12 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
     );
   }
 
+  void _mover(int destino) {
+    moverSticker(widget.pack.stickers, widget.index, destino);
+    widget.pack.onEdit();
+    Navigator.of(context).pop();
+  }
+
   String? validator(String? value) {
     if (value == null || value.isEmpty) {
       return AppLocalizations.of(context)!.pleaseProvideAtLeastOneEmoji;
@@ -157,4 +189,12 @@ class ConfirmarBorradoStickerDialog extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Mueve el elemento de [desde] a la posición [hasta]. Devuelve false si algún índice no es válido.
+bool moverSticker<T>(List<T> lista, int desde, int hasta) {
+  if (desde < 0 || desde >= lista.length || hasta < 0 || hasta >= lista.length) return false;
+  if (desde == hasta) return true;
+  lista.insert(hasta, lista.removeAt(desde));
+  return true;
 }
