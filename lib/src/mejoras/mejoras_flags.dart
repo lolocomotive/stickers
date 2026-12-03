@@ -41,6 +41,8 @@ class MejorasFlags {
 
   static const deshacerBorradoPack = "deshacer_borrado_pack";
 
+  static const copiarStickerAPack = "copiar_sticker_a_pack";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -101,6 +103,11 @@ class MejorasFlags {
       deshacerBorradoPack,
       "Deshacer el borrado de un pack",
       "Al borrar un pack aparece un aviso con «Deshacer» durante unos segundos antes de eliminar sus archivos.",
+    ),
+    Mejora(
+      copiarStickerAPack,
+      "Copiar un sticker a otro pack",
+      "Al editar un sticker aparece un botón para copiarlo a otro pack del mismo tipo que tenga hueco.",
     ),
   ];
 

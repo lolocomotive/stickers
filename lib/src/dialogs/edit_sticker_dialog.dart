@@ -5,6 +5,10 @@ import 'package:share_plus/share_plus.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/checker_painter.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
+import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/constants.dart';
+import 'package:stickers/src/data/load_store.dart';
+import 'package:stickers/src/mejoras/copiar_sticker_a_pack.dart';
 import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,6 +30,7 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
   bool _reordenar = false;
   bool _comoIcono = false;
   bool _compartir = false;
+  bool _copiar = false;
 
   @override
   void initState() {
@@ -36,12 +41,14 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
       final reordenar = MejorasFlags.isEnabled(prefs, MejorasFlags.reordenarStickers);
       final icono = MejorasFlags.isEnabled(prefs, MejorasFlags.stickerComoIcono);
       final compartir = MejorasFlags.isEnabled(prefs, MejorasFlags.compartirSticker);
-      if (mounted && (activo || reordenar || icono || compartir)) {
+      final copiar = MejorasFlags.isEnabled(prefs, MejorasFlags.copiarStickerAPack);
+      if (mounted && (activo || reordenar || icono || compartir || copiar)) {
         setState(() {
           _confirmarBorrado = activo;
           _reordenar = reordenar;
           _comoIcono = icono;
           _compartir = compartir;
+          _copiar = copiar;
         });
       }
     });
@@ -105,6 +112,15 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                   onPressed: _compartirSticker,
                   icon: const Icon(Icons.share),
                   label: const Text("Compartir sticker"),
+                ),
+              ),
+            if (_copiar)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: TextButton.icon(
+                  onPressed: _copiarAOtroPack,
+                  icon: const Icon(Icons.copy_all),
+                  label: const Text("Copiar a otro pack"),
                 ),
               ),
             Form(
@@ -192,6 +208,32 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
     } catch (e) {
       debugPrint("No se pudo compartir: $e");
       messenger.showSnackBar(const SnackBar(content: Text("No se pudo compartir el sticker")));
+    }
+  }
+
+  Future<void> _copiarAOtroPack() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final destinos = packsDestinoParaCopia(packs, widget.pack);
+    if (destinos.isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text("No hay otro pack del mismo tipo con hueco")));
+      return;
+    }
+    final elegido = await showDialog<StickerPack>(context: context, builder: (_) => DialogoCopiarStickerAPack(destinos));
+    if (elegido == null) return;
+    try {
+      final nuevo = await copiarStickerAPack(widget.pack.stickers[widget.index], elegido, packsDir);
+      if (nuevo == null) {
+        messenger.showSnackBar(const SnackBar(content: Text("No se pudo copiar el sticker")));
+        return;
+      }
+      elegido.onEdit();
+      savePacks(packs);
+      homeState?.update();
+      messenger.showSnackBar(SnackBar(content: Text("Copiado a «${elegido.title}»")));
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      debugPrint("No se pudo copiar: $e");
+      messenger.showSnackBar(const SnackBar(content: Text("No se pudo copiar el sticker")));
     }
   }
 
