@@ -7,14 +7,67 @@ import 'package:flutter/services.dart';
 import 'package:flutter_archive/flutter_archive.dart';
 import 'package:image_editor/image_editor.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/mejoras/mejoras_flags.dart';
 
 void savePacks(List<StickerPack> packs) async {
   File output = File("$packsDir/packs.json");
-  output.writeAsString(jsonEncode(packs.map((pack) => pack.toJson()).toList()));
+  final contenido = jsonEncode(packs.map((pack) => pack.toJson()).toList());
+  final prefs = await SharedPreferences.getInstance();
+  if (MejorasFlags.isEnabled(prefs, MejorasFlags.packsAPruebaDeCortes)) {
+    await escribirPacksSeguro(output, contenido);
+    return;
+  }
+  output.writeAsString(contenido);
+}
+
+Future<void> _colaEscritura = Future.value();
+
+/// Escribe en un temporal y lo renombra, conservando la copia anterior en `.bak`,
+/// de modo que un cierre a mitad de escritura no deje `packs.json` a medias.
+/// Las escrituras se encadenan para que no se pisen entre sí.
+Future<void> escribirPacksSeguro(File destino, String contenido) {
+  final tarea = _colaEscritura.then((_) async {
+    final tmp = File("${destino.path}.tmp");
+    await tmp.writeAsString(contenido, flush: true);
+    if (await destino.exists()) {
+      await destino.copy("${destino.path}.bak");
+    }
+    await tmp.rename(destino.path);
+  });
+  _colaEscritura = tarea.catchError((_) {});
+  return tarea;
+}
+
+/// Lee la lista de packs; si `packs.json` está corrupto prueba con la copia `.bak`
+/// y, si tampoco sirve, aparta el fichero como `.corrupt` y devuelve una lista vacía.
+Future<List<StickerPack>> leerPacksSeguro(File input) async {
+  List<StickerPack> parse(String s) =>
+      (jsonDecode(s) as List).map((json) => StickerPack.fromJson(json)).toList();
+  try {
+    return parse(await input.readAsString());
+  } catch (e) {
+    debugPrint("packs.json ilegible: $e");
+  }
+  final bak = File("${input.path}.bak");
+  try {
+    if (await bak.exists()) {
+      final lista = parse(await bak.readAsString());
+      await input.copy("${input.path}.corrupt");
+      await bak.copy(input.path);
+      return lista;
+    }
+  } catch (e) {
+    debugPrint("packs.json.bak ilegible: $e");
+  }
+  try {
+    await input.rename("${input.path}.corrupt");
+  } catch (_) {}
+  return List.empty(growable: true);
 }
 
 Future<void> exportPack(StickerPack pack) async {
@@ -141,6 +194,10 @@ Future<void> importPack(File f) async {
 Future<List<StickerPack>> getPacks() async {
   File input = File("$packsDir/packs.json");
   if (await input.exists()) {
+    final prefs = await SharedPreferences.getInstance();
+    if (MejorasFlags.isEnabled(prefs, MejorasFlags.packsAPruebaDeCortes)) {
+      return leerPacksSeguro(input);
+    }
     return (jsonDecode(await input.readAsString()) as List).map((json) => StickerPack.fromJson(json)).toList();
   }
   return List.empty(growable: true);

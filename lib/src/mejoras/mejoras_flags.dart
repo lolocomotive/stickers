@@ -29,6 +29,8 @@ class MejorasFlags {
 
   static const versionPackPersistente = "version_pack_persistente";
 
+  static const packsAPruebaDeCortes = "packs_a_prueba_de_cortes";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -59,6 +61,11 @@ class MejorasFlags {
       versionPackPersistente,
       "Actualizar el pack en WhatsApp tras editarlo",
       "La versión del pack se guarda al editarlo, para que WhatsApp reciba los cambios aunque cierres la app.",
+    ),
+    Mejora(
+      packsAPruebaDeCortes,
+      "Proteger tus packs ante cierres inesperados",
+      "Guarda la lista de packs de forma segura y, si el archivo se corrompe, recupera la copia anterior en lugar de perderlos.",
     ),
   ];
 
