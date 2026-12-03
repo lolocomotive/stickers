@@ -11,6 +11,7 @@ import 'package:stickers/src/dialogs/delete_confirm_dialog.dart';
 import 'package:stickers/src/dialogs/edit_pack_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/mejoras/deshacer_borrado_pack.dart';
 import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:stickers/src/pages/sticker_pack_page.dart';
 
@@ -125,6 +126,18 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
                           .then(
                         (value) async {
                           if (value == true) {
+                            final prefs = await SharedPreferences.getInstance();
+                            if (MejorasFlags.isEnabled(prefs, MejorasFlags.deshacerBorradoPack) && context.mounted) {
+                              borrarPackConDeshacer(
+                                messenger: ScaffoldMessenger.of(context),
+                                lista: packs,
+                                pack: widget.pack,
+                                directorio: "$packsDir/${widget.pack.id}",
+                                guardar: () => savePacks(packs),
+                                refrescar: () => widget.deleteCallback(),
+                              );
+                              return;
+                            }
                             packs.remove(widget.pack);
                             widget.deleteCallback();
                             Directory("$packsDir/${widget.pack.id}").delete(recursive: true);

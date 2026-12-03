@@ -8,6 +8,7 @@ import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/dialogs/delete_confirm_dialog.dart';
+import 'package:stickers/src/mejoras/deshacer_borrado_pack.dart';
 import 'package:stickers/src/dialogs/edit_pack_dialog.dart';
 import 'package:stickers/src/dialogs/edit_sticker_dialog.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
@@ -73,6 +74,20 @@ class StickerPackPageState extends State<StickerPackPage> {
                         builder: (context) => DeleteConfirmDialog(widget.pack.title)).then(
                       (value) async {
                         if (value == true) {
+                          final prefs = await SharedPreferences.getInstance();
+                          if (MejorasFlags.isEnabled(prefs, MejorasFlags.deshacerBorradoPack) && context.mounted) {
+                            final messenger = ScaffoldMessenger.of(context);
+                            Navigator.of(context).pop();
+                            borrarPackConDeshacer(
+                              messenger: messenger,
+                              lista: packs,
+                              pack: widget.pack,
+                              directorio: "$packsDir/${widget.pack.id}",
+                              guardar: () => savePacks(packs),
+                              refrescar: () => widget.deleteCallback(),
+                            );
+                            return;
+                          }
                           packs.remove(widget.pack);
                           widget.deleteCallback();
                           if (context.mounted) {
