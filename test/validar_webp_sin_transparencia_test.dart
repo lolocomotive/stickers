@@ -48,6 +48,13 @@ void main() {
     expect(validateStickerFile(p, animated: false, leerCabeceraSimple: true), isNull);
   });
 
+  test("VP8X 512x512 sigue válido con el flag apagado y encendido", () {
+    // flags, 3 bytes reservados, ancho-1 y alto-1 en 24 bits little-endian (511 = 0x01FF).
+    final p = ruta(webp('VP8X', [0, 0, 0, 0, 0xff, 0x01, 0, 0xff, 0x01, 0]));
+    expect(validateStickerFile(p, animated: false), isNull);
+    expect(validateStickerFile(p, animated: false, leerCabeceraSimple: true), isNull);
+  });
+
   test("tamaño incorrecto sigue rechazado", () {
     final p = ruta(webp('VP8 ', vp8(100, 100)));
     expect(validateStickerFile(p, animated: false, leerCabeceraSimple: true), contains("100x100"));
