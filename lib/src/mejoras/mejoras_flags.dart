@@ -45,6 +45,8 @@ class MejorasFlags {
 
   static const avisoModoRapidoPackIncompleto = "aviso_modo_rapido_pack_incompleto";
 
+  static const validarWebpSinTransparencia = "validar_webp_sin_transparencia";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -115,6 +117,11 @@ class MejorasFlags {
       avisoModoRapidoPackIncompleto,
       "Aviso claro en el modo rápido",
       "Mientras el pack tenga menos de 3 stickers, el modo rápido muestra cuántos faltan en lugar de un error de WhatsApp.",
+    ),
+    Mejora(
+      validarWebpSinTransparencia,
+      "Aceptar stickers sin transparencia",
+      "Los stickers de 512×512 sin partes transparentes ya no se rechazan al añadir el pack a WhatsApp.",
     ),
   ];
 
