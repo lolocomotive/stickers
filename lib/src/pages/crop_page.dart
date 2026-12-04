@@ -3,6 +3,9 @@ import 'dart:math';
 
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stickers/src/mejoras/mejoras_flags.dart';
+import 'package:stickers/src/mejoras/recorte_sin_perdidas.dart';
 import 'package:flutter/services.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/checker_painter.dart';
@@ -272,14 +275,17 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                                     ));
                             return;
                           }
+                          final prefs = await SharedPreferences.getInstance();
+                          final sinPerdidas = MejorasFlags.isEnabled(prefs, MejorasFlags.recorteSinPerdidas);
                           final cropped = await cropSticker(
                               state.getCropRect()!,
                               state.rawImageData,
                               widget.pack,
                               widget.index,
                               _editorController.rotateDegrees,
-                              shape: _shape);
-                          final output = await saveTemp(cropped);
+                              shape: _shape,
+                              formatoSalida: formatoIntermedioRecorte(sinPerdidas));
+                          final output = await saveTemp(cropped, extension: extensionIntermedioRecorte(sinPerdidas));
                           if (!context.mounted) return;
                           Navigator.of(context).pushNamed(
                             "/edit",
