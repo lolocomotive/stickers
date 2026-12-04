@@ -54,7 +54,7 @@ Uint8List? truncateAnimatedWebp(Uint8List b, {int maxMs = maxAnimationMs}) {
 }
 
 /// Returns a human-readable problem with the sticker file, or null if it looks valid.
-String? validateStickerFile(String path, {required bool animated}) {
+String? validateStickerFile(String path, {required bool animated, bool leerCabeceraSimple = false}) {
   final file = File(path);
   if (!file.existsSync()) return "file not found";
   final Uint8List b = file.readAsBytesSync();
@@ -87,6 +87,14 @@ String? validateStickerFile(String path, {required bool animated}) {
     pos = body + size + (size & 1);
   }
 
+  if (leerCabeceraSimple && width == 0 && height == 0) {
+    final d = dimensionesWebp(b);
+    if (d != null) {
+      width = d.ancho;
+      height = d.alto;
+    }
+  }
+
   if (width != 512 || height != 512) return "dimensions ${width}x$height, expected 512x512";
   if (animated) {
     if (!hasAnimFlag || frames == 0) return "pack is animated but this sticker is not";
@@ -94,6 +102,38 @@ String? validateStickerFile(String path, {required bool animated}) {
     if (minFrame < minFrameMs) return "a frame lasts $minFrame ms, minimum is $minFrameMs ms";
   } else if (hasAnimFlag && frames > 0) {
     return "pack is static but this sticker is animated";
+  }
+  return null;
+}
+
+/// Lee ancho y alto de un WebP, también de los simples (`VP8 ` / `VP8L`) que no llevan `VP8X`.
+({int ancho, int alto})? dimensionesWebp(Uint8List b) {
+  if (b.length < 20 || String.fromCharCodes(b.sublist(0, 4)) != 'RIFF' || String.fromCharCodes(b.sublist(8, 12)) != 'WEBP') {
+    return null;
+  }
+  final data = ByteData.sublistView(b);
+  int pos = 12;
+  while (pos + 8 <= b.length) {
+    final tag = String.fromCharCodes(b.sublist(pos, pos + 4));
+    final size = data.getUint32(pos + 4, Endian.little);
+    final body = pos + 8;
+    if (tag == 'VP8X' && body + 10 <= b.length) {
+      return (
+        ancho: 1 + (b[body + 4] | b[body + 5] << 8 | b[body + 6] << 16),
+        alto: 1 + (b[body + 7] | b[body + 8] << 8 | b[body + 9] << 16)
+      );
+    }
+    if (tag == 'VP8 ' && body + 10 <= b.length && b[body + 3] == 0x9d && b[body + 4] == 0x01 && b[body + 5] == 0x2a) {
+      return (
+        ancho: (b[body + 6] | b[body + 7] << 8) & 0x3fff,
+        alto: (b[body + 8] | b[body + 9] << 8) & 0x3fff
+      );
+    }
+    if (tag == 'VP8L' && body + 5 <= b.length && b[body] == 0x2f) {
+      final bits = b[body + 1] | b[body + 2] << 8 | b[body + 3] << 16 | b[body + 4] << 24;
+      return (ancho: 1 + (bits & 0x3fff), alto: 1 + ((bits >> 14) & 0x3fff));
+    }
+    pos = body + size + (size & 1);
   }
   return null;
 }

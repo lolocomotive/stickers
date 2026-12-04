@@ -42,8 +42,10 @@ class StickerPack {
 
     // WhatsApp only answers "handleStickerPackPreviewResult/failed"; name the offending sticker instead.
     final problems = <String>[];
+    final prefsValidacion = await SharedPreferences.getInstance();
+    final cabeceraSimple = MejorasFlags.isEnabled(prefsValidacion, MejorasFlags.validarWebpSinTransparencia);
     for (var i = 0; i < stickers.length; i++) {
-      final p = validateStickerFile(stickers[i].source, animated: animated);
+      final p = validateStickerFile(stickers[i].source, animated: animated, leerCabeceraSimple: cabeceraSimple);
       if (p != null) problems.add("Sticker ${i + 1} (${stickers[i].source.split(RegExp(r'[\\/]')).last}): $p");
     }
     if (stickers.length < 3 || stickers.length > 30) {
