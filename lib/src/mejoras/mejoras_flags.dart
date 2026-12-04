@@ -47,6 +47,8 @@ class MejorasFlags {
 
   static const validarWebpSinTransparencia = "validar_webp_sin_transparencia";
 
+  static const recorteSinPerdidas = "recorte_sin_perdidas";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -122,6 +124,11 @@ class MejorasFlags {
       validarWebpSinTransparencia,
       "Aceptar stickers sin transparencia",
       "Los stickers de 512×512 sin partes transparentes ya no se rechazan al añadir el pack a WhatsApp.",
+    ),
+    Mejora(
+      recorteSinPerdidas,
+      "Recorte sin pérdida de calidad",
+      "El recorte ya no comprime el sticker antes de editarlo: se conserva la nitidez y la calidad elegida en Ajustes se nota.",
     ),
   ];
 

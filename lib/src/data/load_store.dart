@@ -285,7 +285,8 @@ Future<Uint8List> applyShapeMask(Uint8List imageBytes, CropShape shape, Size siz
 
 Future<Uint8List> cropSticker(
     Rect cropRect, Uint8List rawImageData, StickerPack pack, int index, double rotation,
-    {CropShape shape = CropShape.rectangle}) async {
+    {CropShape shape = CropShape.rectangle,
+    OutputFormat formatoSalida = const OutputFormat.webp_lossy(50)}) async {
   // Apply crop then scale then put on 512x512 transparent image in center
 
   final crop = ImageEditorOption();
@@ -315,7 +316,7 @@ Future<Uint8List> cropSticker(
 
   final option = ImageMergeOption(
     canvasSize: const Size.square(512),
-    format: const OutputFormat.webp_lossy(50),
+    format: formatoSalida,
   );
 
   option.addImage(
@@ -353,8 +354,8 @@ void addToPack(StickerPack pack, int index, Uint8List data) {
   Directory(mediaCacheDir).list().listen((entry) => entry.delete());
 }
 
-Future<File> saveTemp(Uint8List data) async {
-  File output = File("$mediaCacheDir/${DateTime.now().millisecondsSinceEpoch}.tmp.webp");
+Future<File> saveTemp(Uint8List data, {String extension = "webp"}) async {
+  File output = File("$mediaCacheDir/${DateTime.now().millisecondsSinceEpoch}.tmp.$extension");
   await output.writeAsBytes(data);
   return output;
 }
