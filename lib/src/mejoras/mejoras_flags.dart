@@ -43,6 +43,8 @@ class MejorasFlags {
 
   static const copiarStickerAPack = "copiar_sticker_a_pack";
 
+  static const avisoModoRapidoPackIncompleto = "aviso_modo_rapido_pack_incompleto";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -108,6 +110,11 @@ class MejorasFlags {
       copiarStickerAPack,
       "Copiar un sticker a otro pack",
       "Al editar un sticker aparece un botón para copiarlo a otro pack del mismo tipo que tenga hueco.",
+    ),
+    Mejora(
+      avisoModoRapidoPackIncompleto,
+      "Aviso claro en el modo rápido",
+      "Mientras el pack tenga menos de 3 stickers, el modo rápido muestra cuántos faltan en lugar de un error de WhatsApp.",
     ),
   ];
 
