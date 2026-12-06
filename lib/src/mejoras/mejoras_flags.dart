@@ -49,6 +49,8 @@ class MejorasFlags {
 
   static const recorteSinPerdidas = "recorte_sin_perdidas";
 
+  static const recorteConProgreso = "recorte_con_progreso";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -129,6 +131,11 @@ class MejorasFlags {
       recorteSinPerdidas,
       "Recorte sin pérdida de calidad",
       "El recorte ya no comprime el sticker antes de editarlo: se conserva la nitidez y la calidad elegida en Ajustes se nota.",
+    ),
+    Mejora(
+      recorteConProgreso,
+      "Progreso al recortar",
+      "El botón Hecho del recorte muestra que está trabajando, ignora los toques repetidos y avisa si el recorte falla.",
     ),
   ];
 
