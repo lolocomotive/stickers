@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stickers/src/dialogs/error_dialog.dart';
+import 'package:stickers/src/mejoras/ejecutor_unico.dart';
 import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:stickers/src/mejoras/recorte_sin_perdidas.dart';
 import 'package:flutter/services.dart';
@@ -37,6 +39,9 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
   final ImageEditorController _editorController = ImageEditorController();
 
   bool _previousPtrVal = false;
+  bool _conProgreso = false;
+  bool _procesando = false;
+  final _ejecutor = EjecutorUnico();
 
   @override
   void initState() {
@@ -47,6 +52,10 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
         parent: _maskColorController, curve: Curves.ease, reverseCurve: Curves.ease);
     anim.drive(tween);
     _maskColorController.addListener(_animationListener);
+    SharedPreferences.getInstance().then((prefs) {
+      final activo = MejorasFlags.isEnabled(prefs, MejorasFlags.recorteConProgreso);
+      if (mounted && activo) setState(() => _conProgreso = activo);
+    });
   }
 
   void _animationListener() {
@@ -58,6 +67,20 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
     super.dispose();
     _maskColorController.removeListener(_animationListener);
     _maskColorController.dispose();
+  }
+
+  Future<void> _recortar(ExtendedImageEditorState state) async {
+    final prefs = await SharedPreferences.getInstance();
+    final sinPerdidas = MejorasFlags.isEnabled(prefs, MejorasFlags.recorteSinPerdidas);
+    final cropped = await cropSticker(state.getCropRect()!, state.rawImageData, widget.pack, widget.index,
+        _editorController.rotateDegrees,
+        shape: _shape, formatoSalida: formatoIntermedioRecorte(sinPerdidas));
+    final output = await saveTemp(cropped, extension: extensionIntermedioRecorte(sinPerdidas));
+    if (!mounted) return;
+    Navigator.of(context).pushNamed(
+      "/edit",
+      arguments: EditArguments(pack: widget.pack, index: widget.index, mediaPath: output.path),
+    );
   }
 
   double? _aspectRatio;
@@ -255,7 +278,9 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                       child: FilledButton(
-                        onPressed: () async {
+                        onPressed: _procesando
+                            ? null
+                            : () async {
                           final state = widget.editorKey.currentState!;
                           if (state.getCropRect()!.height < .5 || state.getCropRect()!.width < .5) {
                             showDialog(
@@ -275,28 +300,36 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                                     ));
                             return;
                           }
-                          final prefs = await SharedPreferences.getInstance();
-                          final sinPerdidas = MejorasFlags.isEnabled(prefs, MejorasFlags.recorteSinPerdidas);
-                          final cropped = await cropSticker(
-                              state.getCropRect()!,
-                              state.rawImageData,
-                              widget.pack,
-                              widget.index,
-                              _editorController.rotateDegrees,
-                              shape: _shape,
-                              formatoSalida: formatoIntermedioRecorte(sinPerdidas));
-                          final output = await saveTemp(cropped, extension: extensionIntermedioRecorte(sinPerdidas));
-                          if (!context.mounted) return;
-                          Navigator.of(context).pushNamed(
-                            "/edit",
-                            arguments: EditArguments(
-                              pack: widget.pack,
-                              index: widget.index,
-                              mediaPath: output.path,
-                            ),
-                          );
+                          if (!_conProgreso) {
+                            await _recortar(state);
+                            return;
+                          }
+                          await _ejecutor.ejecutar(() async {
+                            if (mounted) setState(() => _procesando = true);
+                            try {
+                              await _recortar(state);
+                            } catch (e) {
+                              if (context.mounted) {
+                                showDialog(
+                                  context: context,
+                                  builder: (_) => ErrorDialog(
+                                    title: AppLocalizations.of(context)!.couldntLoadMedia,
+                                    message: e.toString(),
+                                  ),
+                                );
+                              }
+                            } finally {
+                              if (mounted) setState(() => _procesando = false);
+                            }
+                          });
                         },
-                        child: Text(AppLocalizations.of(context)!.done),
+                        child: _procesando
+                            ? SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary))
+                            : Text(AppLocalizations.of(context)!.done),
                       ),
                     ),
                   ],
