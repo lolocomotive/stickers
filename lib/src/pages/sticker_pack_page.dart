@@ -15,6 +15,7 @@ import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/media_router.dart';
+import 'package:stickers/src/mejoras/anadir_varios_stickers.dart';
 import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:stickers/src/pages/default_page.dart';
 import 'package:stickers/src/util.dart';
@@ -34,6 +35,7 @@ class StickerPackPage extends StatefulWidget {
 class StickerPackPageState extends State<StickerPackPage> {
   bool _miniaturasResilientes = false;
   bool _etiquetasAccesibles = false;
+  bool _anadirVarios = false;
 
   @override
   void initState() {
@@ -41,6 +43,7 @@ class StickerPackPageState extends State<StickerPackPage> {
     SharedPreferences.getInstance().then((prefs) {
       final activo = MejorasFlags.isEnabled(prefs, MejorasFlags.miniaturasResilientes);
       final etiquetas = MejorasFlags.isEnabled(prefs, MejorasFlags.etiquetasStickersAccesibles);
+      _anadirVarios = MejorasFlags.isEnabled(prefs, MejorasFlags.anadirVariosStickers);
       if (mounted && (activo || etiquetas)) {
         setState(() {
           _miniaturasResilientes = activo;
@@ -257,6 +260,48 @@ class StickerPackPageState extends State<StickerPackPage> {
   Future<void> _createSticker(int index) async {
     try {
       // Images, GIFs and videos alike: the router picks the right pipeline and pack type.
+      final plazas = plazasLibres(widget.pack.stickers.length);
+      if (_anadirVarios && plazas >= 2) {
+        final medias = await ImagePicker().pickMultipleMedia(limit: plazas);
+        if (medias.isEmpty || !mounted) return;
+        final sel = recortarSeleccion(medias.map((m) => m.path).toList(), plazas);
+        if (sel.omitidos > 0) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text("Se usarán las primeras ${sel.aceptados.length}; el pack admite 30")));
+        }
+        StickerPack? otro;
+        await procesarLote(
+          rutas: sel.aceptados,
+          plazas: () => plazasLibres(widget.pack.stickers.length),
+          anadir: (ruta) async {
+            if (!mounted) return false;
+            final t = await addMediaToPack(context, widget.pack, ruta);
+            if (t != null && t != widget.pack) otro = t;
+            if (mounted) setState(() {});
+            return t != null;
+          },
+          continuarTrasFallo: (restantes) async {
+            if (!mounted) return false;
+            final r = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text("¿Seguir con las $restantes restantes?"),
+                actions: [
+                  TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text("Parar")),
+                  FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text("Seguir")),
+                ],
+              ),
+            );
+            return r == true;
+          },
+        );
+        homeState?.update();
+        if (otro != null) {
+          navigatorKey.currentState?.pushNamed(StickerPackPage.routeName, arguments: otro);
+        }
+        if (mounted) setState(() {});
+        return;
+      }
       final XFile? media = await ImagePicker().pickMedia();
       if (media == null) return;
       if (!mounted) return;

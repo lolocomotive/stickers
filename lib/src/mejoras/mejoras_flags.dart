@@ -51,6 +51,8 @@ class MejorasFlags {
 
   static const recorteConProgreso = "recorte_con_progreso";
 
+  static const anadirVariosStickers = "anadir_varios_stickers";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -136,6 +138,11 @@ class MejorasFlags {
       recorteConProgreso,
       "Progreso al recortar",
       "El botón Hecho del recorte muestra que está trabajando, ignora los toques repetidos y avisa si el recorte falla.",
+    ),
+    Mejora(
+      anadirVariosStickers,
+      "Añadir varios stickers de una vez",
+      "El botón + del pack permite elegir varias imágenes de la galería y las recorta una tras otra.",
     ),
   ];
 
