@@ -12,6 +12,7 @@ import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/mejoras/exportar_pack_robusto.dart';
 import 'package:stickers/src/mejoras/mejoras_flags.dart';
 
 void savePacks(List<StickerPack> packs) async {
@@ -129,6 +130,13 @@ Future<void> exportPack(StickerPack pack) async {
   await ZipFile.createFromDirectory(sourceDir: packDir, zipFile: zipFile);
 
   debugPrint("Exported to: ${zipFile.path} t=${sw.elapsedMilliseconds}ms");
+  final prefs = await SharedPreferences.getInstance();
+  if (MejorasFlags.isEnabled(prefs, MejorasFlags.exportarPackRobusto)) {
+    try {
+      await packDir.delete(recursive: true);
+    } catch (_) {}
+    await limpiarExportaciones(exportDir, conservarZip: zipFile);
+  }
   SharePlus.instance.share(ShareParams(files: [XFile(zipFile.path)]));
 }
 

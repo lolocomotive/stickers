@@ -16,6 +16,7 @@ import 'package:stickers/src/globals.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/media_router.dart';
 import 'package:stickers/src/mejoras/anadir_varios_stickers.dart';
+import 'package:stickers/src/mejoras/exportar_pack_robusto.dart';
 import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:stickers/src/pages/default_page.dart';
 import 'package:stickers/src/util.dart';
@@ -229,8 +230,27 @@ class StickerPackPageState extends State<StickerPackPage> {
                     children: [
                       ElevatedButton.icon(
                         icon: Icon(Icons.share),
-                        onPressed: () {
-                          exportPack(widget.pack);
+                        onPressed: () async {
+                          final prefs = await SharedPreferences.getInstance();
+                          if (!MejorasFlags.isEnabled(prefs, MejorasFlags.exportarPackRobusto)) {
+                            exportPack(widget.pack);
+                            return;
+                          }
+                          if (!context.mounted) return;
+                          final messenger = ScaffoldMessenger.of(context);
+                          messenger.showSnackBar(const SnackBar(content: Text("Preparando la exportación…")));
+                          final error = await exportarPackSeguro(widget.pack);
+                          if (error == null) return;
+                          messenger.hideCurrentSnackBar();
+                          if (!context.mounted) return;
+                          showDialog(
+                            context: context,
+                            builder: (_) => ErrorDialog(
+                              title: "No se pudo exportar",
+                              message: "Revisa que el pack tenga todos sus stickers y que haya espacio libre.",
+                              details: error,
+                            ),
+                          );
                         },
                         label: Text(AppLocalizations.of(context)!.export),
                       ),

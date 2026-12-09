@@ -53,6 +53,8 @@ class MejorasFlags {
 
   static const anadirVariosStickers = "anadir_varios_stickers";
 
+  static const exportarPackRobusto = "exportar_pack_robusto";
+
   static const mejoras = <Mejora>[
     Mejora(
       tituloPorDefectoPersistente,
@@ -143,6 +145,11 @@ class MejorasFlags {
       anadirVariosStickers,
       "Añadir varios stickers de una vez",
       "El botón + del pack permite elegir varias imágenes de la galería y las recorta una tras otra.",
+    ),
+    Mejora(
+      exportarPackRobusto,
+      "Exportar el pack con aviso de error",
+      "Exportar avisa si falla, ignora los toques repetidos y ya no acumula copias del pack en el caché.",
     ),
   ];
 
