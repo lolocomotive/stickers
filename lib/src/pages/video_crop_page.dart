@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -65,9 +66,13 @@ class _VideoCropPageState extends State<VideoCropPage> with TickerProviderStateM
       viewType: VideoViewType.platformView,
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
     );
+    final load = Telemetry.span('video_load');
     _controller.initialize().then((_) {
+      load.end(true);
       if (mounted) setState(() => _ready = true);
     }, onError: (Object e, StackTrace st) {
+      load.end(false);
+      Telemetry.error('VideoTrim', 'No se pudo cargar el vídeo', e, st);
       if (!mounted) return;
       showDialog(
           context: context,
@@ -113,10 +118,12 @@ class _VideoCropPageState extends State<VideoCropPage> with TickerProviderStateM
     });
     _controller.setPlaybackSpeed(nextSpeed);
     HapticFeedback.lightImpact();
+    Telemetry.tap('video.speed', {'detail': nextSpeed});
   }
 
   Future<void> _captureFrameAsStatic() async {
     if (!_ready || _exporting) return;
+    Telemetry.tap('video.frame');
     _controller.pause();
     setState(() {});
 
@@ -165,7 +172,8 @@ class _VideoCropPageState extends State<VideoCropPage> with TickerProviderStateM
           type: MediaType.picture,
         ),
       );
-    } catch (e) {
+    } catch (e, st) {
+      Telemetry.error('VideoTrim', 'No se pudo capturar el fotograma', e, st);
       if (mounted) {
         Navigator.of(context, rootNavigator: true).pop();
         showDialog(
@@ -299,7 +307,7 @@ class _VideoCropPageState extends State<VideoCropPage> with TickerProviderStateM
                       ],
                       selected: {_fitMode},
                       onSelectionChanged: (set) {
-                        setState(() {
+                        Telemetry.tap('video.fit', {'detail': set.first});setState(() {
                           _fitMode = set.first;
                           HapticFeedback.lightImpact();
                         });
@@ -443,6 +451,7 @@ class _VideoCropPageState extends State<VideoCropPage> with TickerProviderStateM
   }
 
   void _play() {
+    Telemetry.tap('video.play');
     _controller.play();
     _btnOpacity = 1;
     setState(() {});
@@ -461,6 +470,8 @@ class _VideoCropPageState extends State<VideoCropPage> with TickerProviderStateM
     setState(() {
       _exporting = true;
     });
+    Telemetry.tap('video.done', {'detail': _fitMode});
+    final span = Telemetry.span('video_trim');
     try {
       _controller.pause();
       final output = "$mediaCacheDir/import_${DateTime.now().millisecondsSinceEpoch}.mp4";
@@ -479,8 +490,9 @@ class _VideoCropPageState extends State<VideoCropPage> with TickerProviderStateM
           }
         }
       }
+      span.end(result == Status.SUCCESS);
       if (result != Status.SUCCESS) {
-        debugPrint("Transcoding failed!");
+        Telemetry.error('VideoTrim', 'El recorte del vídeo falló: ${result?.name}');
         if (mounted) {
           showDialog(
             context: context,
@@ -506,6 +518,7 @@ class _VideoCropPageState extends State<VideoCropPage> with TickerProviderStateM
         ),
       );
     } finally {
+      span.end(false);
       if (mounted) {
         setState(() {
           _exporting = false;

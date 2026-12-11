@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -17,9 +18,10 @@ import 'src/settings/settings_service.dart';
 void main() async {
   Stopwatch sw = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
+  Telemetry.installErrorHandlers();
   PackageInfo.fromPlatform().then((result) => info = result);
 
-  List<Future> tasks = [];
+  List<Future> tasks = [Telemetry.init()];
 
   LicenseRegistry.addLicense(() async* {
     final license = await rootBundle.loadString('assets/fonts/OFL.txt');
@@ -41,7 +43,7 @@ void main() async {
     getApplicationDocumentsDirectory().then((value) {
       packsDir = "${value.path}/packs";
       tasks.add(Directory(packsDir).create(recursive: true));
-      tasks.add(getPacks().then((value) {
+      tasks.add(Telemetry.measure('load_packs', getPacks).then((value) {
         packs = value;
         debugPrint("Added packs");
       }));
@@ -51,7 +53,7 @@ void main() async {
 
   // It's okay to not wait for this to be finished before we start the app
   // We assume the user will not create text in stickers in the first 500ms when the app is started
-  FontsRegistry.init();
+  Telemetry.measure('fonts_load', FontsRegistry.init);
 
   // Calling this twice because the list is modified in between.
   // Not an elegant solution
@@ -64,6 +66,7 @@ void main() async {
   // SettingsController for changes, then passes it further down to the
   // SettingsView.
   runApp(StickersApp(settingsController: settingsController));
+  WidgetsBinding.instance.addPostFrameCallback((_) => Telemetry.perf('app_start', sw.elapsedMilliseconds));
 }
 
 Future<void> createDirs() async {

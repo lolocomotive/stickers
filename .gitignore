@@ -50,6 +50,9 @@ app.*.map.json
 
 api_keys.dart
 
+# Secretos de la build (token de Loki)
+.env
+
 
 # Firma local: nunca al repositorio
 key.properties

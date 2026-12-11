@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -22,14 +23,21 @@ String apiURL = "https://www.googleapis.com/webfonts/v1/webfonts";
  *    sort: alpha | date | popularity | style | trending.
  */
 Future<GoogleFontsReply> getFonts({String? family, String? category}) async {
+  try {
+    return await Telemetry.measure('fonts_list', () => _getFonts(family: family, category: category));
+  } catch (e, st) {
+    Telemetry.error('GoogleFonts', 'No se pudo cargar el catálogo', e, st);
+    rethrow;
+  }
+}
+
+Future<GoogleFontsReply> _getFonts({String? family, String? category}) async {
   File fontsListCache = File("$fontsCacheDir/google_fonts.json");
   if (await fontsListCache.exists()) {
     try {
       return GoogleFontsReply.fromJson(jsonDecode(await fontsListCache.readAsString()));
     } on Exception catch (e, st) {
-      debugPrint("Couldn't read font list from cache");
-      debugPrint(e.toString());
-      debugPrintStack(stackTrace: st);
+      Telemetry.warn('GoogleFonts', 'Caché del catálogo ilegible', e, st);
     }
   }
   Uri uri = Uri.parse(apiURL).replace(queryParameters: {
@@ -45,7 +53,10 @@ Future<GoogleFontsReply> getFonts({String? family, String? category}) async {
 
 double totalDownload = 0;
 
-Future<void> downloadAndRegisterFont(WebFont font) async {
+Future<void> downloadAndRegisterFont(WebFont font) =>
+    Telemetry.measure('font_download', () => _downloadAndRegisterFont(font), {'detail': font.family});
+
+Future<void> _downloadAndRegisterFont(WebFont font) async {
   final entry = FontsRegistry.get(font.family) ?? FontsRegistryEntry(font.family, FontType.googleFont);
   final tmp = await getApplicationDocumentsDirectory();
   await Directory("${tmp.path}/googleFonts").create(recursive: true);

@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/load_store.dart';
@@ -21,8 +22,10 @@ Future<StickerPack?> addMediaToPack(BuildContext context, StickerPack pack, Stri
   final l10n = AppLocalizations.of(context)!;
   final kind = await detectMediaKind(path);
   if (!context.mounted) return null;
+  Telemetry.event('media_picked', {'detail': kind.name, 'animated': pack.animated});
 
   if (kind == MediaKind.unknown) {
+    Telemetry.warn('Media', 'Formato no soportado: .${path.split('.').last}');
     await showDialog(
       context: context,
       builder: (_) => ErrorDialog(title: l10n.unrecognizedFormat, message: l10n.unsupportedMedia),
@@ -102,8 +105,8 @@ Future<StickerPack?> addMediaToPack(BuildContext context, StickerPack pack, Stri
     );
     try {
       mediaPath = await convertAnimatedImageToVideo(path);
-    } catch (e) {
-      debugPrint("Animated image conversion failed: $e");
+    } catch (e, st) {
+      Telemetry.error('Media', 'No se pudo convertir la animación', e, st);
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pop();
         await showDialog(
@@ -119,8 +122,8 @@ Future<StickerPack?> addMediaToPack(BuildContext context, StickerPack pack, Stri
   } else if (!wantAnimated && kind == MediaKind.animatedImage) {
     try {
       mediaPath = await extractAnimatedImageFrame(path);
-    } catch (e) {
-      debugPrint("Frame extraction failed: $e");
+    } catch (e, st) {
+      Telemetry.error('Media', 'No se pudo extraer el fotograma', e, st);
       if (context.mounted) {
         await showDialog(
           context: context,

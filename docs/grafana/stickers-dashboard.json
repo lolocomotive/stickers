@@ -1,0 +1,558 @@
+{
+ "title": "Stickers",
+ "uid": "stickers",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-24h",
+  "to": "now"
+ },
+ "refresh": "1m",
+ "panels": [
+  {
+   "id": 1,
+   "title": "Errores y cierres en el tiempo",
+   "type": "timeseries",
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     },
+     "expr": "sum by (kind, level) (count_over_time({app=\"stickers\", build=~\"$build\", kind=~\"error|crash|anr\"}[$__auto]))",
+     "queryType": "range",
+     "legendFormat": "{{kind}} {{level}}"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "title": "Cierres y ANR",
+   "type": "stat",
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 8,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     },
+     "expr": "sum(count_over_time({app=\"stickers\", build=~\"$build\", kind=~\"crash|anr\"}[$__range])) or vector(0)",
+     "queryType": "instant"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "title": "Errores más repetidos",
+   "type": "table",
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 24,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     },
+     "expr": "topk(20, sum by (fingerprint, tag, message) (count_over_time({app=\"stickers\", build=~\"$build\", kind=~\"error|crash|anr\"} | json [$__range])))",
+     "queryType": "instant"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "title": "Detalle de errores (filtra con $fingerprint)",
+   "type": "logs",
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 18,
+    "w": 24,
+    "h": 12
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     },
+     "expr": "{app=\"stickers\", build=~\"$build\", kind=~\"error|crash|anr\"} | json | fingerprint=~\"$fingerprint\" | line_format \"{{.screen}} · {{.tag}} · {{.message}} [{{.fingerprint}}]\"",
+     "queryType": "range"
+    }
+   ],
+   "options": {
+    "showTime": true,
+    "wrapLogMessage": true,
+    "enableLogDetails": true,
+    "sortOrder": "Descending"
+   }
+  },
+  {
+   "id": 5,
+   "title": "Carga de pantalla p95",
+   "type": "timeseries",
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 30,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     },
+     "expr": "quantile_over_time(0.95, {app=\"stickers\", build=~\"$build\", kind=\"perf\"} | json | name=\"screen_load\" | unwrap ms [$__auto]) by (screen)",
+     "queryType": "range",
+     "legendFormat": "{{screen}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 6,
+   "title": "Duración de herramientas p95",
+   "type": "timeseries",
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 30,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     },
+     "expr": "quantile_over_time(0.95, {app=\"stickers\", build=~\"$build\", kind=\"perf\"} | json | name=\"operation\" | unwrap ms [$__auto]) by (op)",
+     "queryType": "range",
+     "legendFormat": "{{op}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 7,
+   "title": "Pantallas: carga media (ms)",
+   "type": "table",
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 38,
+    "w": 8,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     },
+     "expr": "avg_over_time({app=\"stickers\", build=~\"$build\", kind=\"perf\"} | json | name=\"screen_load\" | unwrap ms [$__range]) by (screen)",
+     "queryType": "instant"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "title": "Herramientas: ejecuciones y fallos",
+   "type": "table",
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 38,
+    "w": 8,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     },
+     "expr": "sum by (op, ok) (count_over_time({app=\"stickers\", build=~\"$build\", kind=\"perf\"} | json | name=\"operation\" [$__range]))",
+     "queryType": "instant"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "title": "Fotogramas lentos por pantalla",
+   "type": "table",
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 38,
+    "w": 8,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     },
+     "expr": "sum by (screen) (sum_over_time({app=\"stickers\", build=~\"$build\", kind=\"perf\"} | json | name=\"screen_time\" | unwrap slow_frames [$__range]))",
+     "queryType": "instant"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "title": "Pantallas más visitadas",
+   "type": "table",
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 48,
+    "w": 8,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     },
+     "expr": "topk(20, sum by (screen) (count_over_time({app=\"stickers\", build=~\"$build\", kind=\"event\"} | json | name=\"screen_view\" [$__range])))",
+     "queryType": "instant"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "title": "Controles más pulsados",
+   "type": "table",
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 48,
+    "w": 8,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     },
+     "expr": "topk(20, sum by (screen, target) (count_over_time({app=\"stickers\", build=~\"$build\", kind=\"event\"} | json | name=~\"tap|menu\" [$__range])))",
+     "queryType": "instant"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "title": "Arranque de la app p95",
+   "type": "stat",
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 48,
+    "w": 8,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     },
+     "expr": "quantile_over_time(0.95, {app=\"stickers\", build=~\"$build\", kind=\"perf\"} | json | name=\"app_start\" | unwrap ms [$__range]) by (app)",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 13,
+   "title": "Actividad del usuario",
+   "type": "logs",
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 58,
+    "w": 24,
+    "h": 12
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     },
+     "expr": "{app=\"stickers\", build=~\"$build\", kind=\"event\"} | json | line_format \"{{.session}} · {{.screen}} · {{.name}} {{.target}}{{.detail}}\"",
+     "queryType": "range"
+    }
+   ],
+   "options": {
+    "showTime": true,
+    "wrapLogMessage": true,
+    "enableLogDetails": true,
+    "sortOrder": "Descending"
+   }
+  },
+  {
+   "id": 14,
+   "title": "Herramientas: duración media y p95 (ms)",
+   "type": "table",
+   "gridPos": {
+    "x": 0,
+    "y": 70,
+    "w": 12,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "media",
+     "expr": "avg_over_time({app=\"stickers\", build=~\"$build\", kind=\"perf\"} | json | name=\"operation\" | unwrap ms [$__range]) by (op)",
+     "queryType": "instant",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     }
+    },
+    {
+     "refId": "p95",
+     "expr": "quantile_over_time(0.95, {app=\"stickers\", build=~\"$build\", kind=\"perf\"} | json | name=\"operation\" | unwrap ms [$__range]) by (op)",
+     "queryType": "instant",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     }
+    }
+   ],
+   "transformations": [
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      }
+     }
+    }
+   ],
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   }
+  },
+  {
+   "id": 15,
+   "title": "Tamaño medio del sticker exportado (bytes)",
+   "type": "table",
+   "gridPos": {
+    "x": 12,
+    "y": 70,
+    "w": 12,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "avg_over_time({app=\"stickers\", build=~\"$build\", kind=\"perf\"} | json | op=~\"export_.*\" | ok=\"true\" | unwrap bytes [$__range]) by (op)",
+     "queryType": "instant",
+     "datasource": {
+      "type": "loki",
+      "uid": "${datasource}"
+     }
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      }
+     }
+    }
+   ],
+   "datasource": {
+    "type": "loki",
+    "uid": "${datasource}"
+   }
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "datasource",
+    "label": "Loki",
+    "type": "datasource",
+    "query": "loki"
+   },
+   {
+    "name": "build",
+    "type": "custom",
+    "query": "release,debug",
+    "includeAll": true,
+    "allValue": ".+",
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
+    "name": "fingerprint",
+    "type": "textbox",
+    "query": ".*",
+    "current": {
+     "text": ".*",
+     "value": ".*"
+    }
+   }
+  ]
+ }
+}

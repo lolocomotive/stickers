@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -65,6 +66,7 @@ class StickerPackPageState extends State<StickerPackPage> {
                 IconButton(
                   tooltip: AppLocalizations.of(context)!.edit,
                   onPressed: () {
+                    Telemetry.tap('pack.edit');
                     showDialog(context: context, builder: (context) => EditPackDialog(widget.pack))
                         .then((value) => setState(() {}));
                   },
@@ -73,11 +75,13 @@ class StickerPackPageState extends State<StickerPackPage> {
                 IconButton(
                   tooltip: AppLocalizations.of(context)!.delete,
                   onPressed: () {
+                    Telemetry.tap('pack.delete');
                     showDialog<bool>(
                         context: context,
                         builder: (context) => DeleteConfirmDialog(widget.pack.title)).then(
                       (value) async {
                         if (value == true) {
+                          Telemetry.event('pack_deleted', {'stickers': widget.pack.stickers.length});
                           final prefs = await SharedPreferences.getInstance();
                           if (MejorasFlags.isEnabled(prefs, MejorasFlags.deshacerBorradoPack) && context.mounted) {
                             final messenger = ScaffoldMessenger.of(context);
@@ -176,6 +180,7 @@ class StickerPackPageState extends State<StickerPackPage> {
                                         : null,
                                   ),
                                   onTap: () {
+                                    Telemetry.tap('pack.sticker');
                                     showDialog(
                                       context: context,
                                       builder: ((context) => EditStickerDialog(widget.pack, index)),
@@ -231,6 +236,7 @@ class StickerPackPageState extends State<StickerPackPage> {
                       ElevatedButton.icon(
                         icon: Icon(Icons.share),
                         onPressed: () async {
+                          Telemetry.tap('pack.export');
                           final prefs = await SharedPreferences.getInstance();
                           if (!MejorasFlags.isEnabled(prefs, MejorasFlags.exportarPackRobusto)) {
                             exportPack(widget.pack);
@@ -262,7 +268,10 @@ class StickerPackPageState extends State<StickerPackPage> {
                         child: FilledButton(
                           onPressed: widget.pack.stickers.length < 3
                               ? null
-                              : () => sendToWhatsappWithErrorHandling(widget.pack, context),
+                              : () {
+                                  Telemetry.tap('pack.whatsapp');
+                                  sendToWhatsappWithErrorHandling(widget.pack, context);
+                                },
                           child: Text(AppLocalizations.of(context)!.addToWhatsapp),
                         ),
                       ),
@@ -278,6 +287,7 @@ class StickerPackPageState extends State<StickerPackPage> {
   }
 
   Future<void> _createSticker(int index) async {
+    Telemetry.tap('pack.add_sticker');
     try {
       // Images, GIFs and videos alike: the router picks the right pipeline and pack type.
       final plazas = plazasLibres(widget.pack.stickers.length);
@@ -332,7 +342,8 @@ class StickerPackPageState extends State<StickerPackPage> {
         navigatorKey.currentState?.pushNamed(StickerPackPage.routeName, arguments: target);
       }
       if (mounted) setState(() {});
-    } on Exception catch (e) {
+    } on Exception catch (e, st) {
+      Telemetry.error('PackPage', 'No se pudo añadir el sticker', e, st);
       if (mounted) {
         showDialog(
             context: context,

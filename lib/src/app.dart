@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
+import 'package:stickers/src/telemetry/screen_tracker.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/media_kind.dart';
@@ -43,12 +45,19 @@ class StickersApp extends StatefulWidget {
 
 class StickersAppState extends State<StickersApp> {
   late Locale _locale;
+  final _screens = ScreenTracker();
 
   @override
   void initState() {
     super.initState();
     _locale = Locale.fromSubtags(languageCode: widget.settingsController.locale);
     initPlatformState();
+  }
+
+  @override
+  void dispose() {
+    _screens.dispose();
+    super.dispose();
   }
 
   void setLocale(Locale value) {
@@ -134,6 +143,7 @@ class StickersAppState extends State<StickersApp> {
           darkTheme: ThemeData.dark(),
           themeMode: widget.settingsController.themeMode,
           navigatorKey: navigatorKey,
+          navigatorObservers: [_screens],
 
           // Define a function to handle named routes in order to support
           // Flutter web url navigation and deep linking.
@@ -203,12 +213,14 @@ class StickersAppState extends State<StickersApp> {
         );
       }
       try {
-        final tweetMedia = await downloadTweetMedia(tweetId);
+        Telemetry.event('shared_media', {'detail': 'tweet'});
+        final tweetMedia = await Telemetry.measure('tweet_download', () => downloadTweetMedia(tweetId));
         navigatorKey.currentState?.pop();
         pending = tweetMedia;
         // Rebuild the home route so it resolves to the pack selection page.
         navigatorKey.currentState?.pushNamedAndRemoveUntil('/', (route) => false);
-      } on Exception catch (e) {
+      } on Exception catch (e, st) {
+        Telemetry.error('Tweet', 'No se pudo descargar el tuit', e, st);
         navigatorKey.currentState?.pop();
         final errCtx = navigatorKey.currentState?.context;
         if (errCtx != null && errCtx.mounted) {
@@ -231,7 +243,8 @@ class StickersAppState extends State<StickersApp> {
       try {
         await importPack(File(media.attachments!.first!.path));
         if (context.mounted) setState(() {});
-      } on Exception catch (_) {
+      } on Exception catch (e, st) {
+        Telemetry.error('ImportPack', 'No se pudo importar el pack compartido', e, st);
         if (mounted) {
           showDialog(
               context: navigatorKey.currentState!.context,
@@ -245,7 +258,9 @@ class StickersAppState extends State<StickersApp> {
     }
     // Any image, GIF or video is welcome; the file content decides, not the MIME type the sender claimed.
     final kind = await detectMediaKind(media.attachments!.first!.path);
+    Telemetry.event('shared_media', {'detail': kind.name});
     if (kind == MediaKind.unknown) {
+      Telemetry.warn('SharedMedia', 'Formato no reconocido: .${media.attachments!.first!.path.split('.').last}');
       if (mounted) {
         showDialog(
             context: navigatorKey.currentState!.context,
@@ -259,7 +274,8 @@ class StickersAppState extends State<StickersApp> {
     this.media = media;
     // Quick mode only knows how to make static stickers; animated media goes through the pack selector.
     if (widget.settingsController.quickMode && kind == MediaKind.image) {
-      _quickAdd(media, widget.settingsController.defaultTitle, widget.settingsController.defaultAuthor);
+      Telemetry.measure('quick_add',
+          () => _quickAdd(media, widget.settingsController.defaultTitle, widget.settingsController.defaultAuthor));
       this.media = null;
     }
   }

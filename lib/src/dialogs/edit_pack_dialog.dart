@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -158,6 +159,7 @@ class _EditPackDialogState extends State<EditPackDialog> {
         ElevatedButton(
           onPressed: () {
             if (!_formKey.currentState!.validate()) return;
+            Telemetry.tap('edit_pack.save');
             widget.pack.author = _authorController.text;
             widget.pack.title = _nameController.text;
             widget.pack.publisherWebsite = _publisherURLController.text;
@@ -180,6 +182,7 @@ class _EditPackDialogState extends State<EditPackDialog> {
   }
 
   _changeTrayIcon() {
+    Telemetry.tap('edit_pack.tray_icon');
     showDialog(
       context: context,
       builder: (context) => TrayIconMethodSelector(
@@ -205,6 +208,7 @@ class TrayIconMethodSelector extends StatelessWidget {
         children: [
           ListTile(
             onTap: () {
+              Telemetry.tap('tray_icon.existing');
               showDialog(
                   context: context,
                   builder: (_) => SelectStickerDialog(callback: (sticker) {
@@ -217,6 +221,7 @@ class TrayIconMethodSelector extends StatelessWidget {
           ),
           ListTile(
             onTap: () async {
+              Telemetry.tap('tray_icon.new');
               final ImagePicker picker = ImagePicker();
               final XFile? image = await picker.pickImage(source: ImageSource.gallery);
               if (image == null) return; //TODO add Snackbar warning

@@ -1,8 +1,10 @@
 ## Data Collection and Use
 
-This application is designed with your privacy as a priority. For its core functionality, the application **does not collect, store, or share any personally identifiable information from you.** The stickers you create are stored locally on your device and are not transmitted to us or any third party by this application.
+This application is designed with your privacy as a priority. The application does not collect your name, contacts or other directly identifying information. The stickers you create are stored locally on your device and are not transmitted to us by this application.
 
-By default, the app operates completely offline. Data is only transmitted to third-party services if you choose to use specific, optional features as described below.
+## Diagnostics
+
+Builds configured with a diagnostics server send errors, crash reports, actions taken in the app (such as which button was used) and performance measurements to the developer's own server, together with a random device identifier, the device model, Android version, app version and network type. Error messages may include pack or file names. Images and stickers are never sent. This is enabled by default and can be turned off at any time in Settings → "Enviar diagnóstico", which also deletes anything not yet sent. Data is kept for 30 days.
 
 ## Third-Party Services
 

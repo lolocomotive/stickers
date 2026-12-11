@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -44,8 +45,7 @@ class OverlayAndEncodeService {
 
   /// Handles errors from the native EventChannel.
   void _onError(Object error) {
-    // ignore: avoid_print
-    print("Error on EventChannel: $error");
+    Telemetry.error('VideoEncode', 'Error en el canal de progreso', error);
     _progressController.add(Progress(status: Status.FAILED));
   }
 
@@ -72,9 +72,8 @@ class OverlayAndEncodeService {
           'config': config.toMap(),
         },
       );
-    } on PlatformException catch (e) {
-      // ignore: avoid_print
-      print("Failed to start overlay process: '${e.message}'.");
+    } on PlatformException catch (e, st) {
+      Telemetry.error('VideoEncode', 'No se pudo iniciar la codificación', e, st);
       _progressController.add(Progress(status: Status.FAILED));
     }
   }
@@ -84,9 +83,8 @@ class OverlayAndEncodeService {
     try {
       // Must match the handler name in MainActivity.kt ("cancel" is not handled there).
       await _methodChannel.invokeMethod('cancelOverlay');
-    } on PlatformException catch (e) {
-      // ignore: avoid_print
-      print("Failed to cancel overlay process: '${e.message}'.");
+    } on PlatformException catch (e, st) {
+      Telemetry.warn('VideoEncode', 'No se pudo cancelar la codificación', e, st);
     }
   }
 

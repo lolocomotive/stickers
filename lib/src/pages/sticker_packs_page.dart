@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -39,6 +40,7 @@ class StickerPacksPageState extends State<StickerPacksPage> {
         IconButton(
           tooltip: AppLocalizations.of(context)!.settings,
           onPressed: () {
+            Telemetry.tap('packs.settings');
             Navigator.of(context).pushNamed("/settings");
           },
           icon: const Icon(Icons.settings),
@@ -51,6 +53,7 @@ class StickerPacksPageState extends State<StickerPacksPage> {
           FloatingActionButton(
             tooltip: AppLocalizations.of(context)!.import,
             onPressed: () async {
+              Telemetry.tap('packs.import');
               FilePickerResult? result = await FilePicker.platform.pickFiles(
                   type: FileType.any,
                   allowMultiple: true,
@@ -61,8 +64,7 @@ class StickerPacksPageState extends State<StickerPacksPage> {
                   await importPack(File(f.path!));
                   setState(() {});
                 } on Exception catch (e, st) {
-                  debugPrint(e.toString());
-                  debugPrintStack(stackTrace: st);
+                  Telemetry.error('ImportPack', 'No se pudo importar el pack', e, st);
                   if (!context.mounted) return;
                   showDialog(
                       context: context,
@@ -82,6 +84,7 @@ class StickerPacksPageState extends State<StickerPacksPage> {
           FloatingActionButton.extended(
             backgroundColor: Theme.of(context).colorScheme.primary,
             onPressed: () {
+              Telemetry.tap('packs.create');
               showDialog(context: context, builder: (_) => CreatePackDialog(packs)).then(
                 (_) => setState(() {
                   savePacks(packs);

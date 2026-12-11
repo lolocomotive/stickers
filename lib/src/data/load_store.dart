@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -51,8 +52,8 @@ Future<List<StickerPack>> leerPacksSeguro(File input) async {
       (jsonDecode(s) as List).map((json) => StickerPack.fromJson(json)).toList();
   try {
     return parse(await input.readAsString());
-  } catch (e) {
-    debugPrint("packs.json ilegible: $e");
+  } catch (e, st) {
+    Telemetry.error('Packs', 'packs.json ilegible', e, st);
   }
   final bak = File("${input.path}.bak");
   try {
@@ -62,8 +63,8 @@ Future<List<StickerPack>> leerPacksSeguro(File input) async {
       await bak.copy(input.path);
       return lista;
     }
-  } catch (e) {
-    debugPrint("packs.json.bak ilegible: $e");
+  } catch (e, st) {
+    Telemetry.error('Packs', 'packs.json.bak ilegible', e, st);
   }
   try {
     await input.rename("${input.path}.corrupt");
@@ -106,7 +107,10 @@ Future<StickerPack> duplicarPack(StickerPack original, String baseDir) async {
   );
 }
 
-Future<void> exportPack(StickerPack pack) async {
+Future<void> exportPack(StickerPack pack) =>
+    Telemetry.measure('export_pack', () => _exportPack(pack), {'stickers': pack.stickers.length});
+
+Future<void> _exportPack(StickerPack pack) async {
   Stopwatch sw = Stopwatch()..start();
   Directory exportDir = Directory(exportCacheDir);
   Directory packDir = Directory("${exportDir.path}/pack_${DateTime.timestamp().millisecondsSinceEpoch}/");
@@ -140,7 +144,10 @@ Future<void> exportPack(StickerPack pack) async {
   SharePlus.instance.share(ShareParams(files: [XFile(zipFile.path)]));
 }
 
-Future<void> importPack(File f) async {
+Future<void> importPack(File f) => Telemetry.measure(
+    'import_pack', () => _importPack(f), {'detail': f.path.split('.').last.toLowerCase()});
+
+Future<void> _importPack(File f) async {
   //TODO show progress
   Stopwatch sw = Stopwatch()..start();
   Directory importDir = Directory(mediaCacheDir);
@@ -292,6 +299,14 @@ Future<Uint8List> applyShapeMask(Uint8List imageBytes, CropShape shape, Size siz
 }
 
 Future<Uint8List> cropSticker(
+        Rect cropRect, Uint8List rawImageData, StickerPack pack, int index, double rotation,
+        {CropShape shape = CropShape.rectangle, OutputFormat formatoSalida = const OutputFormat.webp_lossy(50)}) =>
+    Telemetry.measure(
+        'crop_sticker',
+        () => _cropSticker(cropRect, rawImageData, pack, index, rotation, shape: shape, formatoSalida: formatoSalida),
+        {'detail': shape.name});
+
+Future<Uint8List> _cropSticker(
     Rect cropRect, Uint8List rawImageData, StickerPack pack, int index, double rotation,
     {CropShape shape = CropShape.rectangle,
     OutputFormat formatoSalida = const OutputFormat.webp_lossy(50)}) async {
@@ -357,6 +372,7 @@ void addToPack(StickerPack pack, int index, Uint8List data) {
   }
   pack.onEdit();
   savePacks(packs);
+  Telemetry.event(index == 30 ? 'tray_icon_set' : 'sticker_added', {'animated': pack.animated, 'bytes': data.length});
   // Clear media cache after importing a sticker
   print("Clearing media cache");
   Directory(mediaCacheDir).list().listen((entry) => entry.delete());

@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
@@ -96,6 +97,7 @@ class _CreatePackDialogState extends State<CreatePackDialog> {
         ElevatedButton(
           onPressed: () {
             if (!_formKey.currentState!.validate()) return;
+            Telemetry.event('pack_created', {'animated': _animated});
             widget.packs.add(StickerPack(
               _nameController.text,
               _authorController.text,

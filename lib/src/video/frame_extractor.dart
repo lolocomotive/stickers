@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -10,7 +11,10 @@ const _channel = MethodChannel('de.loicezt.stickers/methods');
 
 /// Extracts a still frame from a video at the specified [position].
 /// Returns the path to the saved PNG image.
-Future<String> extractVideoFrame(String videoPath, Duration position) async {
+Future<String> extractVideoFrame(String videoPath, Duration position) =>
+    Telemetry.measure('extract_video_frame', () => _extractVideoFrame(videoPath, position));
+
+Future<String> _extractVideoFrame(String videoPath, Duration position) async {
   final outDir = Directory(mediaCacheDir);
   if (!outDir.existsSync()) {
     outDir.createSync(recursive: true);
@@ -28,7 +32,10 @@ Future<String> extractVideoFrame(String videoPath, Duration position) async {
 
 /// Extracts a single frame from an animated GIF or animated WebP.
 /// Returns the path to the saved PNG image.
-Future<String> extractAnimatedImageFrame(String path, {int frameIndex = 0}) async {
+Future<String> extractAnimatedImageFrame(String path, {int frameIndex = 0}) => Telemetry.measure(
+    'extract_image_frame', () => _extractAnimatedImageFrame(path, frameIndex: frameIndex));
+
+Future<String> _extractAnimatedImageFrame(String path, {int frameIndex = 0}) async {
   final bytes = await File(path).readAsBytes();
   final codec = await ui.instantiateImageCodec(bytes);
   try {

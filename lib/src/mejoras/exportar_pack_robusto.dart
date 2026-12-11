@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 
 import 'package:stickers/src/data/load_store.dart';
@@ -27,7 +28,8 @@ Future<String?> exportarPackSeguro(StickerPack pack, {Future<void> Function(Stic
   await _ejecutorExportar.ejecutar(() async {
     try {
       await (exportador ?? exportPack)(pack);
-    } catch (e) {
+    } catch (e, st) {
+      Telemetry.error('ExportPack', 'No se pudo exportar', e, st);
       error = e.toString();
     }
   });

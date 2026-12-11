@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/load_store.dart';
@@ -26,6 +27,7 @@ class _SelectPackPageState extends State<SelectPackPage> {
     return DefaultSliverActivity(
       fab: FloatingActionButton(
         onPressed: () {
+          Telemetry.tap('select_pack.create');
           showDialog(context: context, builder: (_) => CreatePackDialog(packs)).then(
             (_) => setState(() {
               savePacks(packs);
@@ -40,7 +42,6 @@ class _SelectPackPageState extends State<SelectPackPage> {
         itemBuilder: (context, index) {
           // A pack of the wrong type is fine: the media router offers to use one of the right type.
           bool disabled = packs[index].stickers.length >= 30;
-          debugPrint("disabled: $disabled");
           return Stack(
             children: [
 // dart format off
@@ -85,6 +86,7 @@ class _SelectPackPageState extends State<SelectPackPage> {
                   onTap: disabled
                       ? null
                       : () async {
+                          Telemetry.tap('select_pack.pick');
                           final target = await addMediaToPack(
                             context,
                             packs[index],

@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,6 +40,7 @@ class _MejorasPageState extends State<MejorasPage> {
                     subtitle: Text(m.descripcion),
                     value: MejorasFlags.isEnabled(prefs, m.clave),
                     onChanged: (v) async {
+                      Telemetry.event('setting', {'target': 'mejora.${m.clave}', 'detail': v ?? false});
                       await MejorasFlags.setEnabled(prefs, m.clave, v ?? false);
                       if (mounted) setState(() {});
                     },

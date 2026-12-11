@@ -1,5 +1,6 @@
 package de.loicezt.stickers.video
 
+import de.loicezt.stickers.NativeTelemetry
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -70,7 +71,7 @@ class OverlayAndEncode {
         fitMode: String = "fit"
     ): Boolean {
         if (_status.value == State.RUNNING) {
-            Log.w(LOG_TAG, "Encoding is already in progress. Ignoring new request.")
+            NativeTelemetry.w(LOG_TAG, "Encoding is already in progress. Ignoring new request.")
             return false
         }
         _progress.value = ProgressState()
@@ -101,7 +102,7 @@ class OverlayAndEncode {
             } catch (e: Exception) {
                 tempFile.delete()
                 _status.value = State.FAILED
-                Log.e(LOG_TAG, "Encoding failed with an exception.", e)
+                NativeTelemetry.e(LOG_TAG, "Encoding failed with an exception.", e)
             }
         }
         return true
@@ -316,7 +317,7 @@ class OverlayAndEncode {
                             _progress.value = ProgressState(fraction, currentFrame, totalFrames)
                         } catch (e: TimeoutException) {
                             if (++consecutiveTimeouts >= MAX_CONSECUTIVE_TIMEOUTS) throw e
-                            Log.w(LOG_TAG, "Timeout waiting for frame; the frame was dropped.")
+                            NativeTelemetry.w(LOG_TAG, "Timeout waiting for frame; the frame was dropped.")
                         }
                     }
                 }

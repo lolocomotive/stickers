@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -39,6 +40,7 @@ Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext cont
   } on WhatsappStickersCancelledException catch (_) {
     // El usuario canceló en WhatsApp: no es un error.
   } on WhatsappStickersException catch (e, st) {
+    Telemetry.error('WhatsApp', e.cause ?? 'WhatsApp rechazó el pack', e, st);
     showDialog(
       context: navigatorKey.currentContext!,
       builder: (_) => ErrorDialog(
@@ -48,6 +50,7 @@ Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext cont
       ),
     );
   } on PlatformException catch (e, st) {
+    Telemetry.error('WhatsApp', e.message ?? e.code, e, st);
     if (e.message == "WhatsApp is not installed on target device!") {
       showDialog(
           context: navigatorKey.currentContext!,
@@ -64,6 +67,7 @@ Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext cont
               ));
     }
   } on Exception catch (e, st) {
+    Telemetry.error('WhatsApp', 'No se pudo añadir el pack', e, st);
     showDialog(
         context: navigatorKey.currentContext!,
         builder: (_) => ErrorDialog(

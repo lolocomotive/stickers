@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'dart:ui';
@@ -363,7 +364,8 @@ class GradientSliderTrackShape extends SliderTrackShape with BaseSliderTrackShap
           shader.setFloat(4, h!);
           shader.setFloat(5, s!);
         }
-      } on Exception catch (_) {
+      } on Exception catch (e, st) {
+        Telemetry.warn('Eyedropper', 'No se pudo leer el color', e, st);
         throw Exception("Exactly one of the HSL components should be null");
       }
 

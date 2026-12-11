@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -27,7 +28,10 @@ class StickerPack {
   StickerPack(this.title, this.author, this.id, this.stickers, this.imageDataVersion, this.animated,
       {this.trayIcon, this.publisherWebsite, this.licenseAgreementWebsite, this.privacyPolicyWebsite});
 
-  Future<void> sendToWhatsapp() async {
+  Future<void> sendToWhatsapp() =>
+      Telemetry.measure('whatsapp_send', _sendToWhatsapp, {'stickers': stickers.length, 'animated': animated});
+
+  Future<void> _sendToWhatsapp() async {
     if (stickers.isEmpty) throw Exception("No stickers!");
 
     // Imported animated stickers can exceed WhatsApp's 10 s limit: cut the extra frames.

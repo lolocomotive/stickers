@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -184,9 +185,7 @@ class FontsRegistry {
           return;
         }
       } on Exception catch (e, st) {
-        debugPrint("Couldn't read FontsRegistry config");
-        debugPrint(e.toString());
-        debugPrintStack(stackTrace: st);
+        Telemetry.error('Fonts', 'No se pudo leer fonts.json', e, st);
       }
 
       // Fall back to loading only bundled fonts if config couldn't be read.

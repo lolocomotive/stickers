@@ -1,5 +1,6 @@
 package de.loicezt.stickers.video
 
+import de.loicezt.stickers.NativeTelemetry
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
@@ -80,7 +81,7 @@ class CropAndScale(private val context: Context) {
         maxFps: Int
     ): Boolean {
         if (_status.value == State.RUNNING) {
-            Log.w(LOG_TAG, "Transcoding is already in progress. Ignoring new request.")
+            NativeTelemetry.w(LOG_TAG, "Transcoding is already in progress. Ignoring new request.")
             return false
         }
         _progress.value = ProgressState()
@@ -101,7 +102,7 @@ class CropAndScale(private val context: Context) {
             } catch (e: Exception) {
                 outputFile.delete()
                 _status.value = State.FAILED
-                Log.e(LOG_TAG, "Transcoding failed with an exception.", e)
+                NativeTelemetry.e(LOG_TAG, "Transcoding failed with an exception.", e)
             }
         }
         return true
@@ -348,7 +349,7 @@ class CropAndScale(private val context: Context) {
                                 _progress.value = ProgressState(fraction, currentFrame, totalFrames)
                             } catch (e: TimeoutException) {
                                 if (++consecutiveTimeouts >= MAX_CONSECUTIVE_TIMEOUTS) throw e
-                                Log.w(LOG_TAG, "Timeout waiting for frame; the frame was dropped.")
+                                NativeTelemetry.w(LOG_TAG, "Timeout waiting for frame; the frame was dropped.")
                             }
                         }
                     }

@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 
 import 'package:animations/animations.dart';
@@ -97,15 +98,16 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
                       tooltip: "Duplicar pack",
                       icon: const Icon(Icons.copy),
                       onPressed: () async {
+                        Telemetry.tap('card.duplicate');
                         final messenger = ScaffoldMessenger.of(context);
                         try {
-                          final copia = await duplicarPack(widget.pack, packsDir);
+                          final copia = await Telemetry.measure('duplicate_pack', () => duplicarPack(widget.pack, packsDir));
                           packs.add(copia);
                           savePacks(packs);
                           widget.deleteCallback();
                           messenger.showSnackBar(SnackBar(content: Text("Creada «${copia.title}»")));
-                        } catch (e) {
-                          debugPrint("No se pudo duplicar: $e");
+                        } catch (e, st) {
+                          Telemetry.error('DuplicatePack', 'No se pudo duplicar', e, st);
                           messenger.showSnackBar(const SnackBar(content: Text("No se pudo duplicar el pack")));
                         }
                       },
@@ -114,6 +116,7 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
                       tooltip: AppLocalizations.of(context)!.edit,
                       icon: const Icon(Icons.edit),
                       onPressed: () {
+                        Telemetry.tap('card.edit');
                         showDialog(context: context, builder: (context) => EditPackDialog(widget.pack)).then(
                           (_) => setState(() {}),
                         );
@@ -122,10 +125,12 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
                     tooltip: AppLocalizations.of(context)!.delete,
                     icon: const Icon(Icons.delete),
                     onPressed: () {
+                      Telemetry.tap('card.delete');
                       showDialog<bool>(context: context, builder: (context) => DeleteConfirmDialog(widget.pack.title))
                           .then(
                         (value) async {
                           if (value == true) {
+                            Telemetry.event('pack_deleted', {'stickers': widget.pack.stickers.length});
                             final prefs = await SharedPreferences.getInstance();
                             if (MejorasFlags.isEnabled(prefs, MejorasFlags.deshacerBorradoPack) && context.mounted) {
                               borrarPackConDeshacer(

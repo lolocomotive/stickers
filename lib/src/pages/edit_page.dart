@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 import 'dart:math';
 
@@ -123,7 +124,10 @@ class _EditPageState extends State<EditPage> {
               builder: (builderContext) => ConfirmLeaveDialog(),
             ) ??
             false;
-        if (shouldPop && context.mounted) Navigator.of(context).pop();
+        if (shouldPop && context.mounted) {
+          Telemetry.tap('editor.leave');
+          Navigator.of(context).pop();
+        }
       },
       child: DefaultActivity(
         resizeToAvoidBottomInset: false,
@@ -211,6 +215,7 @@ class _EditPageState extends State<EditPage> {
                   children: [
                     FilledButton.tonalIcon(
                       onPressed: () {
+                        Telemetry.tap('editor.draw');
                         setState(() {
                           _drawing = true;
                         });
@@ -230,6 +235,7 @@ class _EditPageState extends State<EditPage> {
                       ),
                       child: FilledButton.icon(
                         onPressed: () {
+                          Telemetry.tap('editor.draw_done');
                           setState(() {
                             _drawing = false;
                           });
@@ -251,6 +257,7 @@ class _EditPageState extends State<EditPage> {
                   Expanded(
                     child: FilledButton.tonalIcon(
                       onPressed: () {
+                        Telemetry.tap('editor.add_text');
                         _drawing = false;
                         EditorText text = EditorText(
                           outlineWidth: 10,
@@ -398,6 +405,7 @@ class _EditPageState extends State<EditPage> {
                               .isEmpty
                           ? null
                           : () {
+                              Telemetry.tap('editor.undo');
                               final layer =
                                   _layers.whereType<DrawLayer>().lastWhere((layer) => layer.painter.strokes.isNotEmpty);
                               _undo.add(UndoEntry(layer.painter.strokes.removeLast(), layer.painter));
@@ -415,6 +423,7 @@ class _EditPageState extends State<EditPage> {
                       onPressed: _undo.isEmpty
                           ? null
                           : () {
+                              Telemetry.tap('editor.redo');
                               setState(() {
                                 final entry = _undo.removeLast();
                                 entry.painter.strokes.add(entry.stroke);
@@ -436,6 +445,7 @@ class _EditPageState extends State<EditPage> {
               enabled: !_exporting,
               onChanged: (q) {
                 setState(() => _quality = q);
+                Telemetry.tap('editor.quality', {'detail': q.preset.name});
                 q.save();
               },
             );
@@ -524,6 +534,10 @@ class _EditPageState extends State<EditPage> {
     setState(() {
       _exporting = true;
     });
+    Telemetry.tap('editor.add_to_pack');
+    final animated = widget.mediaType != MediaType.picture;
+    final span = Telemetry.span(animated ? 'export_animated' : 'export_static');
+    final layers = {'layers': _layers.length, 'detail': _quality.preset.name};
     try {
       final option = ImageEditorOption();
       for (EditorLayer layer in _layers) {
@@ -553,11 +567,13 @@ class _EditPageState extends State<EditPage> {
       } else {
         data = await exportAnimatedSticker(option, context);
       }
+      span.end(true, {...layers, 'bytes': data.length});
       addToPack(widget.pack, widget.index, data);
       if (!context.mounted) return;
       Navigator.of(context).pop();
       Navigator.of(context).pop();
-    } on Exception catch (e) {
+    } on Exception catch (e, st) {
+      Telemetry.error('Editor', 'No se pudo exportar el sticker', e, st);
       if (mounted) {
         showDialog(
             context: context,
@@ -569,6 +585,7 @@ class _EditPageState extends State<EditPage> {
             });
       }
     } finally {
+      span.end(false, layers); // no hace nada si ya terminó bien
       //This is useless if the screen goes away but useful for debugging
       for (EditorText text in _texts) {
         final transform = text.transform.storage;
@@ -667,6 +684,8 @@ class _EditPageState extends State<EditPage> {
       print("Exported WebP in ${sw.elapsedMilliseconds}ms");
       data = await output.readAsBytes();
       print("Output size: ${data.lengthInBytes / 1024}kiB");
+      Telemetry.event('encode_attempt',
+          {'attempt': attempt + 1, 'bytes': data.lengthInBytes, 'quality': quality, 'fps': fps});
       if (data.lengthInBytes / 1024 < 500) {
         break;
       } else {
@@ -750,6 +769,7 @@ class _EditPageState extends State<EditPage> {
   }
 
   void _setColor(Color c) async {
+    Telemetry.tap(c == Colors.transparent ? 'editor.eyedropper' : 'editor.color');
     if (c == Colors.transparent) {
       _pickedColor = await showDialog(
           context: context,

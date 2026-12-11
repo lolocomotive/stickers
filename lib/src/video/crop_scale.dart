@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:async';
 import 'package:flutter/services.dart';
 
@@ -38,7 +39,7 @@ class CropAndScaleService {
   }
 
   void _onError(Object error) {
-    print("Error on EventChannel: $error");
+    Telemetry.error('VideoTrim', 'Error en el canal de progreso', error);
     _progressController.add(Progress(status: Status.FAILED));
   }
 
@@ -57,8 +58,8 @@ class CropAndScaleService {
         'endTimeUs': end.inMicroseconds.toString(),
       });
       return true;
-    } on PlatformException catch (e) {
-      print("Failed to start transcoding: '${e.message}'.");
+    } on PlatformException catch (e, st) {
+      Telemetry.error('VideoTrim', 'No se pudo iniciar el recorte', e, st);
       return false;
     }
   }
@@ -66,8 +67,8 @@ class CropAndScaleService {
   Future<void> cancel() async {
     try {
       await _methodChannel.invokeMethod('cancelTrim');
-    } on PlatformException catch (e) {
-      print("Failed to cancel transcoding: '${e.message}'.");
+    } on PlatformException catch (e, st) {
+      Telemetry.warn('VideoTrim', 'No se pudo cancelar el recorte', e, st);
     }
   }
 

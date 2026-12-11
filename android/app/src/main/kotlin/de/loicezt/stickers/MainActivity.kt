@@ -3,7 +3,6 @@ package de.loicezt.stickers
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.os.SystemClock
-import android.util.Log
 import de.loicezt.stickers.video.CropAndScale
 import de.loicezt.stickers.video.FramesToVideo
 import de.loicezt.stickers.video.OverlayAndEncode
@@ -41,6 +40,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        NativeTelemetry.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         cropAndScale = CropAndScale(applicationContext)
         overlayAndEncode = OverlayAndEncode()
 
@@ -107,7 +107,7 @@ class MainActivity : FlutterActivity() {
                                 framesToVideo.run(File(framesDir), File(outputFile), durations)
                                 result.success(null)
                             } catch (e: Exception) {
-                                Log.e("FramesToVideo", "Conversion failed", e)
+                                NativeTelemetry.e("FramesToVideo", "Conversion failed", e)
                                 result.error("FRAMES_TO_VIDEO_FAILED", e.message, null)
                             }
                         }
@@ -136,7 +136,7 @@ class MainActivity : FlutterActivity() {
                                     result.success(outputFile.absolutePath)
                                 }
                             } catch (e: Exception) {
-                                Log.e("MainActivity", "Frame extraction failed", e)
+                                NativeTelemetry.e("MainActivity", "Frame extraction failed", e)
                                 withContext(Dispatchers.Main) {
                                     result.error("EXTRACT_FRAME_FAILED", e.message, null)
                                 }
@@ -149,8 +149,10 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             } catch (e: IllegalArgumentException) {
+                NativeTelemetry.e("MainActivity", "${call.method}: argumentos no válidos", e)
                 result.error("INVALID_ARGUMENTS", e.message, null)
             } catch (e: Exception) {
+                NativeTelemetry.e("MainActivity", "${call.method} falló", e)
                 result.error("INTERNAL_ERROR", e.message, null)
             }
         }
@@ -220,6 +222,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        NativeTelemetry.detach()
         if (this::cropAndScale.isInitialized) cropAndScale.release()
         if (this::overlayAndEncode.isInitialized) overlayAndEncode.release()
         scope.cancel()

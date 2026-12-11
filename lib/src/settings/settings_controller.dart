@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'package:flutter/material.dart';
 
 import 'settings_service.dart';
@@ -41,6 +42,7 @@ class SettingsController with ChangeNotifier {
   Future<void> updateQuickMode(bool quickMode) async {
     if (quickMode == _quickMode) return;
     _quickMode = quickMode;
+    _changed('quick_mode', quickMode);
     notifyListeners();
     await _settingsService.updateQuickMode(quickMode);
   }
@@ -48,6 +50,7 @@ class SettingsController with ChangeNotifier {
   Future<void> updateGoogleFonts(bool googleFonts) async {
     if (googleFonts == _googleFonts) return;
     _googleFonts = googleFonts;
+    _changed('google_fonts', googleFonts);
     notifyListeners();
     await _settingsService.updateGoogleFonts(googleFonts);
   }
@@ -55,6 +58,7 @@ class SettingsController with ChangeNotifier {
   Future<void> updateDefaultAuthor(String defaultAuthor) async {
     if (defaultAuthor == _defaultAuthor) return;
     _defaultAuthor = defaultAuthor;
+    _changed('default_author'); // sin el valor: es texto del usuario
     notifyListeners();
     await _settingsService.updateDefaultAuthor(defaultAuthor);
   }
@@ -62,6 +66,7 @@ class SettingsController with ChangeNotifier {
   Future<void> updateDefaultTitle(String defaultTitle) async {
     if (defaultTitle == _defaultTitle) return;
     _defaultTitle = defaultTitle;
+    _changed('default_title');
     notifyListeners();
     await _settingsService.updateDefaultTitle(defaultTitle);
   }
@@ -69,6 +74,7 @@ class SettingsController with ChangeNotifier {
   Future<void> updateLocale(String locale) async {
     if (locale == _locale) return;
     _locale = locale;
+    _changed('locale', locale);
     notifyListeners();
     await _settingsService.updateLocale(locale);
   }
@@ -76,6 +82,8 @@ class SettingsController with ChangeNotifier {
   /// Load the user's settings from the SettingsService. It may load from a
   /// local database or the internet. The controller only knows it can load the
   /// settings from the service.
+  void _changed(String setting, [Object? value]) => Telemetry.event('setting', {'target': setting, 'detail': value});
+
   Future<void> loadSettings() async {
     _themeMode = await _settingsService.themeMode();
     _quickMode = await _settingsService.quickMode();
@@ -93,6 +101,7 @@ class SettingsController with ChangeNotifier {
     if (newThemeMode == _themeMode) return;
 
     _themeMode = newThemeMode;
+    _changed('theme', newThemeMode.name);
     notifyListeners();
     await _settingsService.updateThemeMode(newThemeMode);
   }

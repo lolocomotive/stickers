@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 import 'dart:math';
 
@@ -155,12 +156,14 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                   children: [
                     IconButton(
                       onPressed: () {
+                        Telemetry.tap('crop.rotate_left');
                         _editorController.rotate(degree: -90, animation: true);
                       },
                       icon: Icon(Icons.rotate_left),
                     ),
                     IconButton(
                       onPressed: () {
+                        Telemetry.tap('crop.rotate_right');
                         _editorController.rotate(degree: 90, animation: true);
                       },
                       icon: Icon(Icons.rotate_right),
@@ -191,7 +194,7 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                     ],
                     selected: {_shape},
                     onSelectionChanged: (set) {
-                      setState(() {
+                      Telemetry.tap('crop.shape', {'detail': set.first.name});setState(() {
                         _shape = set.first;
                         if (_shape == CropShape.circle) {
                           _aspectRatio = 1.0;
@@ -264,7 +267,7 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                       ],
                       selected: {_aspectRatio == null ? 0 : _aspectRatio!},
                       onSelectionChanged: (v) {
-                        setState(() {
+                        Telemetry.tap('crop.ratio', {'detail': v.firstOrNull?.toStringAsFixed(2) ?? 'libre'});setState(() {
                           _aspectRatio = v.firstOrNull;
                           HapticFeedback.lightImpact();
                         });
@@ -281,8 +284,10 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                         onPressed: _procesando
                             ? null
                             : () async {
+                          Telemetry.tap('crop.done', {'detail': _shape.name});
                           final state = widget.editorKey.currentState!;
                           if (state.getCropRect()!.height < .5 || state.getCropRect()!.width < .5) {
+                            Telemetry.event('crop_too_small');
                             showDialog(
                                 context: context,
                                 builder: (ctx) => AlertDialog(
@@ -308,7 +313,8 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                             if (mounted) setState(() => _procesando = true);
                             try {
                               await _recortar(state);
-                            } catch (e) {
+                            } catch (e, st) {
+                              Telemetry.error('Crop', 'No se pudo recortar', e, st);
                               if (context.mounted) {
                                 showDialog(
                                   context: context,

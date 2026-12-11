@@ -20,6 +20,17 @@ if (localPropertiesFile.exists()) {
     }
 }
 
+// Telemetría hacia Loki (Grafana): se lee de local.properties, de la variable de entorno o del .env de
+// la raíz (en Jenkins lo genera la credencial ENV_FILE_BASE64). Sin LOKI_PUSH_TOKEN no se recoge ni envía nada.
+def dotEnv = new Properties()
+def dotEnvFile = rootProject.file('../.env')
+if (dotEnvFile.exists()) {
+    dotEnvFile.withReader('UTF-8') { reader -> dotEnv.load(reader) }
+}
+def secret = { String name ->
+    (localProperties.getProperty(name) ?: System.getenv(name) ?: dotEnv.getProperty(name) ?: "").replaceAll(/["\\]/, "").trim()
+}
+
 def flutterVersionCode = localProperties.getProperty('flutter.versionCode')
 if (flutterVersionCode == null) {
     flutterVersionCode = '1'
@@ -56,6 +67,12 @@ android {
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
+        buildConfigField "String", "LOKI_URL", "\"${secret('LOKI_URL') ?: 'https://loki.noelserver.uk'}\""
+        buildConfigField "String", "LOKI_PUSH_TOKEN", "\"${secret('LOKI_PUSH_TOKEN')}\""
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     // Firma: en CI llega por SIGNING_* (variables de entorno); en local, por android/key.properties.

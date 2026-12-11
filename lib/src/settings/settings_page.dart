@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -30,7 +31,7 @@ class SettingsPage extends StatelessWidget {
       appBar: AppBar(
         title: Text(AppLocalizations.of(context)!.settings),
       ),
-      body: Column(
+      body: SingleChildScrollView(child: Column(
         children: [
           // Mejoras experimentales: arriba para encontrarlas sin recorrer todos los ajustes
           ListTile(
@@ -203,6 +204,7 @@ class SettingsPage extends StatelessWidget {
               child: Text(AppLocalizations.of(context)!.thisWillRestart),
             ),
             onTap: () async {
+              Telemetry.tap('settings.clear_cache');
               await Directory(cacheDir).delete(recursive: true);
               await (await getTemporaryDirectory()).delete(recursive: true);
               Restart.restartApp();
@@ -213,6 +215,7 @@ class SettingsPage extends StatelessWidget {
               child: CacheUseIndicator(),
             ),
           ),
+          const _TelemetrySwitch(),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 24, vertical: 4),
             child: Divider(),
@@ -240,6 +243,7 @@ class SettingsPage extends StatelessWidget {
           ListTile(
             onTap: () {
               String url = "https://github.com/lolocomotive/stickers";
+              Telemetry.tap('settings.github');
               launchUrl(Uri.parse(url));
             },
             leading: Icon(Icons.code),
@@ -251,7 +255,7 @@ class SettingsPage extends StatelessWidget {
             trailing: Icon(Icons.open_in_new),
           )
         ],
-      ),
+      )),
     );
   }
 
@@ -261,6 +265,30 @@ class SettingsPage extends StatelessWidget {
       builder: (context) => EditQuickmodeDefaultsDialog(
         settingsController: controller,
       ),
+    );
+  }
+}
+
+/// Interruptor del envío de errores, acciones y rendimiento a Grafana.
+class _TelemetrySwitch extends StatefulWidget {
+  const _TelemetrySwitch();
+
+  @override
+  State<_TelemetrySwitch> createState() => _TelemetrySwitchState();
+}
+
+class _TelemetrySwitchState extends State<_TelemetrySwitch> {
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile(
+      secondary: const Icon(Icons.monitor_heart_outlined),
+      title: const Text("Enviar diagnóstico"),
+      subtitle: const Opacity(opacity: .7, child: Text("Errores, acciones y rendimiento anónimos")),
+      value: Telemetry.enabled,
+      onChanged: (value) async {
+        await Telemetry.setEnabled(value);
+        if (mounted) setState(() {});
+      },
     );
   }
 }

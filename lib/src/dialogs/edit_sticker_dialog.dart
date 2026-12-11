@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -148,6 +149,7 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                       children: [
                         TextButton(
                           onPressed: () async {
+                            Telemetry.tap('sticker.delete');
                             if (_confirmarBorrado) {
                               final ok = await showDialog<bool>(
                                   context: context, builder: (_) => const ConfirmarBorradoStickerDialog());
@@ -167,6 +169,7 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                           onPressed: valid
                               ? () {
                                   if (formKey.currentState?.validate() == false) return;
+                                  Telemetry.tap('sticker.save');
                                   widget.pack.stickers[widget.index].emojis =
                                       controller.value.text.characters.toList();
                                   widget.pack.onEdit();
@@ -188,6 +191,7 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
   }
 
   void _usarComoIcono() {
+    Telemetry.tap('sticker.as_icon');
     final messenger = ScaffoldMessenger.of(context);
     final ok = usarStickerComoIcono(widget.pack, widget.index);
     if (ok) widget.pack.onEdit();
@@ -197,6 +201,7 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
   }
 
   Future<void> _compartirSticker() async {
+    Telemetry.tap('sticker.share');
     final messenger = ScaffoldMessenger.of(context);
     final origen = widget.pack.stickers[widget.index].source;
     if (!File(origen).existsSync()) {
@@ -205,13 +210,14 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
     }
     try {
       await SharePlus.instance.share(ShareParams(files: [XFile(origen, mimeType: mimeTypeSticker(origen))]));
-    } catch (e) {
-      debugPrint("No se pudo compartir: $e");
+    } catch (e, st) {
+      Telemetry.error('ShareSticker', 'No se pudo compartir', e, st);
       messenger.showSnackBar(const SnackBar(content: Text("No se pudo compartir el sticker")));
     }
   }
 
   Future<void> _copiarAOtroPack() async {
+    Telemetry.tap('sticker.copy');
     final messenger = ScaffoldMessenger.of(context);
     final destinos = packsDestinoParaCopia(packs, widget.pack);
     if (destinos.isEmpty) {
@@ -231,13 +237,14 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
       homeState?.update();
       messenger.showSnackBar(SnackBar(content: Text("Copiado a «${elegido.title}»")));
       if (mounted) Navigator.of(context).pop();
-    } catch (e) {
-      debugPrint("No se pudo copiar: $e");
+    } catch (e, st) {
+      Telemetry.error('CopySticker', 'No se pudo copiar', e, st);
       messenger.showSnackBar(const SnackBar(content: Text("No se pudo copiar el sticker")));
     }
   }
 
   void _mover(int destino) {
+    Telemetry.tap('sticker.move');
     moverSticker(widget.pack.stickers, widget.index, destino);
     widget.pack.onEdit();
     Navigator.of(context).pop();
@@ -298,8 +305,8 @@ bool usarStickerComoIcono(StickerPack pack, int index) {
   try {
     pack.setTray(origen);
     return true;
-  } on Exception catch (e) {
-    debugPrint("No se pudo fijar el icono: $e");
+  } on Exception catch (e, st) {
+    Telemetry.error('TrayIcon', 'No se pudo fijar el icono', e, st);
     return false;
   }
 }

@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -17,7 +18,10 @@ int _even(int v) => max(2, v - v % 2);
 ///
 /// Frames are downscaled to at most 512 px and the animation is cut at [maxAnimationMs].
 /// Transparent areas end up black, as H.264 has no alpha channel.
-Future<String> convertAnimatedImageToVideo(String path) async {
+Future<String> convertAnimatedImageToVideo(String path) =>
+    Telemetry.measure('animation_to_video', () => _convertAnimatedImageToVideo(path));
+
+Future<String> _convertAnimatedImageToVideo(String path) async {
   final bytes = await File(path).readAsBytes();
 
   var codec = await ui.instantiateImageCodec(bytes);

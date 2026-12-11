@@ -1,3 +1,4 @@
+import 'package:stickers/src/telemetry/telemetry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
@@ -27,6 +28,7 @@ class _FontsManagerPageState extends State<FontsManagerPage> {
         child: ReorderableListView.builder(
           footer: ListTile(
             onTap: () async {
+              Telemetry.tap('fonts.add');
               final answer = settingsController.googleFonts ||
                   await showDialog(
                     context: context,
@@ -68,6 +70,7 @@ class _FontsManagerPageState extends State<FontsManagerPage> {
                     final shouldDelete = await showDialog(
                         context: context, builder: (context) => DeleteConfirmDialog(FontsRegistry.at(i).family));
                     if (shouldDelete) {
+                      Telemetry.tap('fonts.delete');
                       FontsRegistry.delete(FontsRegistry.at(i).family);
                       setState(() {});
                     }
@@ -89,6 +92,7 @@ class _FontsManagerPageState extends State<FontsManagerPage> {
             );
           },
           onReorder: (int oldIndex, int newIndex) {
+            Telemetry.tap('fonts.reorder');
             FontsRegistry.reorder(oldIndex, newIndex);
             setState(() {});
           },
