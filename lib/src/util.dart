@@ -11,7 +11,9 @@ import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/pack_issues.dart';
 import 'package:whatsapp_stickers_plus/exceptions.dart';
+import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
 
 int counter = 0;
 
@@ -36,12 +38,18 @@ String? titleValidator(String? value, BuildContext context) {
   if (value == null || value.isEmpty) {
     return AppLocalizations.of(context)!.pleaseEnterTitle;
   }
+  if (value.length > WhatsappStickerLimits.maxTextLength) {
+    return AppLocalizations.of(context)!.titleTooLong(WhatsappStickerLimits.maxTextLength);
+  }
   return null;
 }
 
 String? authorValidator(String? value, BuildContext context) {
   if (value == null || value.isEmpty) {
     return AppLocalizations.of(context)!.pleaseEnterAuthor;
+  }
+  if (value.length > WhatsappStickerLimits.maxTextLength) {
+    return AppLocalizations.of(context)!.authorTooLong(WhatsappStickerLimits.maxTextLength);
   }
   return null;
 }
@@ -65,47 +73,42 @@ extension DirectoryCopy on Directory {
   }
 }
 
-Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext context) async {
+/// Sends [pack] to WhatsApp, and explains what is wrong if that isn't possible.
+Future<void> sendToWhatsapp(StickerPack pack) async {
+  final l10n = AppLocalizations.of(navigatorKey.currentContext!)!;
+  final String message;
   try {
     await pack.sendToWhatsapp();
-  } on WhatsappStickersAlreadyAddedException catch (_) {
+    return;
+  } on WhatsappStickersAlreadyAddedException {
     // Not really an error
-  } on WhatsappStickersCancelledException catch (_) {
+    return;
+  } on WhatsappStickersCancelledException {
     // The user decided to cancel - no need to inform
-  } on WhatsappStickersException catch (e) {
-    showDialog(
-      context: navigatorKey.currentContext!,
-      builder: (_) => ErrorDialog(
-        title: AppLocalizations.of(context)!.couldnTAddStickerPack,
-        message: e.cause ?? e.runtimeType.toString(),
-      ),
-    );
+    return;
+  } on WhatsappStickersInvalidPackException catch (e) {
+    debugPrint(e.toString());
+    message = describePackIssues(l10n, e.issues);
+  } on WhatsappStickersNotInstalledException {
+    message = l10n.whatsappNotInstalled;
+  } on WhatsappStickersRejectedException catch (e) {
+    debugPrint(e.toString());
+    final reason = e.isGeneric ? l10n.whatsappRejectedPackUnknown : l10n.whatsappRejectedPack(e.cause!);
+    // The minimum is set by WhatsApp's servers, so it can't be checked beforehand
+    message = pack.stickers.length < 3 ? "$reason\n\n${l10n.whatsappMayNeed3Stickers}" : reason;
   } on PlatformException catch (e, st) {
-    print(e);
-    print(st);
-    if (e.message == "WhatsApp is not installed on target device!") {
-      showDialog(
-        context: navigatorKey.currentContext!,
-        builder: (_) => ErrorDialog(
-          title: AppLocalizations.of(context)!.couldnTAddStickerPack,
-          message: AppLocalizations.of(context)!.whatsappNotInstalled,
-        ),
-      );
-    } else {
-      showDialog(
-        context: navigatorKey.currentContext!,
-        builder: (_) =>
-            ErrorDialog(title: AppLocalizations.of(context)!.couldnTAddStickerPack, message: e.message ?? ""),
-      );
-    }
-  } on Exception catch (e, st) {
-    print(e);
-    print(st);
-    showDialog(
-      context: navigatorKey.currentContext!,
-      builder: (_) => ErrorDialog(title: AppLocalizations.of(context)!.couldnTAddStickerPack, message: e.toString()),
-    );
+    debugPrint("$e\n$st");
+    message = e.message ?? e.code;
+  } catch (e, st) {
+    debugPrint("$e\n$st");
+    message = e.toString();
   }
+  final context = navigatorKey.currentContext;
+  if (context == null || !context.mounted) return;
+  showDialog(
+    context: context,
+    builder: (_) => ErrorDialog(title: l10n.couldnTAddStickerPack, message: message),
+  );
 }
 
 /// Runs [export] and reports the outcome with a snackbar, or an error dialog if it throws.

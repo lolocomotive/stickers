@@ -14,6 +14,7 @@ class ErrorDialog extends StatelessWidget {
             colorScheme: ColorScheme.fromSeed(seedColor: Colors.red, brightness: Theme.of(context).brightness),
             brightness: Theme.of(context).brightness),
         child: AlertDialog(
+          scrollable: true,
           title: Text(title),
           content: Text(message),
           actions: [

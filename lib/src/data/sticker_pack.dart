@@ -31,28 +31,15 @@ class StickerPack {
   /// The tray icon generated for WhatsApp, which requires a 96x96 PNG.
   String get whatsappTrayPath => "$directory/whatsapp_tray.png";
 
+  /// Throws a [WhatsappStickersInvalidPackException] if WhatsApp wouldn't accept the pack.
   Future<void> sendToWhatsapp() async {
-    if (stickers.isEmpty) throw Exception("No stickers!");
-
-    ImageEditorOption scale = ImageEditorOption();
-    scale.addOption(const ScaleOption(96, 96));
-    scale.outputFormat = const OutputFormat.png();
-    final scaled = await ImageEditor.editFileImageAndGetFile(
-      file: File(trayIcon ?? stickers.first.source),
-      imageEditorOption: scale,
-    );
-    final File trayIconFile;
-    try {
-      trayIconFile = await scaled!.copy(whatsappTrayPath);
-    } finally {
-      await scaled?.delete();
-    }
+    await _createWhatsappTray();
 
     var stickerPack = WhatsappStickers(
       identifier: id,
       name: title,
       publisher: author,
-      trayImageFileName: WhatsappStickerImage.fromFile(trayIconFile.path),
+      trayImageFileName: WhatsappStickerImage.fromFile(whatsappTrayPath),
       imageDataVersion: imageDataVersion,
       publisherWebsite: publisherWebsite,
       privacyPolicyWebsite: privacyPolicyWebsite,
@@ -66,6 +53,25 @@ class StickerPack {
 
     debugPrint("Adding $title ($id)  v=$imageDataVersion to Whatsapp");
     await stickerPack.sendToWhatsApp();
+  }
+
+  /// Creates the file at [whatsappTrayPath]. It is missing if this fails, which
+  /// is reported along with the other issues of the pack.
+  Future<void> _createWhatsappTray() async {
+    final output = File(whatsappTrayPath);
+    if (await output.exists()) await output.delete();
+    final source = trayIcon ?? stickers.firstOrNull?.source;
+    if (source == null) return;
+
+    ImageEditorOption scale = ImageEditorOption();
+    scale.addOption(const ScaleOption(96, 96));
+    scale.outputFormat = const OutputFormat.png();
+    try {
+      final data = await ImageEditor.editFileImage(file: File(source), imageEditorOption: scale);
+      if (data != null) await output.writeAsBytes(data, flush: true);
+    } catch (e) {
+      debugPrint("Couldn't create the tray icon of $id: $e");
+    }
   }
 
   /// Increments the version so WhatsApp picks up the changes, then saves the packs.

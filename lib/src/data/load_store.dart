@@ -346,8 +346,10 @@ Future<void> deletePack(StickerPack pack) async {
   }
 }
 
-/// Makes [id] unique among the packs and the pack directories.
+/// Makes [id] unique among the packs and the pack directories, and valid for WhatsApp.
 String _uniquePackId(String id) {
+  // Leaves room for the suffix.
+  if (id.length > 100 || !WhatsappStickerLimits.isValidIdentifier(id)) id = uid();
   while (packs.any((p) => p.id == id) || Directory("$packsDir/$id").existsSync()) {
     id = "${id}_";
   }
@@ -381,17 +383,18 @@ Future<void> importPack(File f) async {
     switch (f.path.split(".").last.toLowerCase()) {
       case "wastickers":
         final dirContents = unzipDir.listSync();
+        final stickerPaths = dirContents
+            .map((entry) => entry.path)
+            .where((path) => path.toLowerCase().endsWith(".webp"))
+            .toList();
         final pack = StickerPack(
           (await File("${unzipDir.path}title.txt").readAsString()).replaceAll("\n", ""),
           (await File("${unzipDir.path}author.txt").readAsString()).replaceAll("\n", ""),
           uid(),
-          dirContents
-              .map((entry) => entry.path)
-              .where((path) => path.toLowerCase().endsWith(".webp"))
-              .map((path) => Sticker(path, ["❤"], null))
-              .toList(),
+          stickerPaths.map((path) => Sticker(path, ["❤"], null)).toList(),
           "1000",
-          false, // It's not possible to directly export animated packs from that app.
+          // The format doesn't say whether the pack is animated.
+          stickerPaths.isNotEmpty && await _isAnimated(File(stickerPaths.first)),
           trayIcon: dirContents.where((entry) => entry.path.toLowerCase().endsWith(".png")).firstOrNull?.path,
         );
         packsToAdd.add(pack);
@@ -456,6 +459,14 @@ Future<void> importPack(File f) async {
   }
 }
 
+Future<bool> _isAnimated(File sticker) async {
+  try {
+    return WebpInfo.parse(await sticker.readAsBytes()).isAnimated;
+  } on FormatException {
+    return false;
+  }
+}
+
 /// Copies the files of an extracted [pack] into its own directory and adds it
 /// to [packs]. Nothing is kept if this fails.
 ///
@@ -488,7 +499,8 @@ Future<void> _addImportedPack(StickerPack pack, {required String root}) async {
         );
         if (data != null) editorData = "${packDir.path}/$name.json";
       }
-      imported.add(Sticker(target.path, sticker.emojis.isEmpty ? ["❤"] : sticker.emojis, editorData));
+      final emojis = sticker.emojis.isEmpty ? ["❤"] : sticker.emojis.take(WhatsappStickerLimits.maxEmojis).toList();
+      imported.add(Sticker(target.path, emojis, editorData));
     }
     if (imported.isEmpty) throw Exception("The pack contains no stickers");
     pack.stickers = imported;

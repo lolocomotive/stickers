@@ -262,6 +262,6 @@ class StickersAppState extends State<StickersApp> {
       }
     });
     if (!mounted) return;
-    await sendToWhatsappWithErrorHandling(pack, context);
+    await sendToWhatsapp(pack);
   }
 }

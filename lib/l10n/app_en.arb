@@ -62,7 +62,8 @@
   "editYourSticker": "Edit your sticker",
   "addTextLayer": "Add text layer",
   "selectStickerPack": "Select sticker pack",
-  "youNeedAtLeast3Stickers": "You need at least 3 stickers",
+  "youNeedAtLeast1Sticker": "You need at least 1 sticker",
+  "whatsappMayNeed3Stickers": "WhatsApp may be asking for at least 3 stickers. Add more to this pack and try again.",
   "youCanTHaveMoreThan30Stickers": "You can't have more than 30 stickers",
   "addToWhatsapp": "Add to WhatsApp",
   "clickOnTheBottomRightToAddAStickerPack": "Click on the bottom right to add a sticker pack",
@@ -239,5 +240,52 @@
   "pngDescription": "High quality, transparent background",
   "webpDescription": "Lightweight, transparent background",
   "jpegDescription": "Universal format, white background",
-  "gifDescription": "Universal format, supports animation"
+  "gifDescription": "Universal format, supports animation",
+  "titleTooLong": "The title can't be longer than {max} characters",
+  "@titleTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "authorTooLong": "The author can't be longer than {max} characters",
+  "@authorTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "issueStickers": "{count, plural, =1{Sticker {numbers}} other{Stickers {numbers}}}",
+  "@issueStickers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "numbers": {
+        "type": "String"
+      }
+    }
+  },
+  "issueInvalidPackData": "The internal data of this pack is invalid. Export it, then import it again to repair it.",
+  "issueTray": "The pack icon can't be used. Edit the pack and choose another icon.",
+  "issueNotFound": "The file is missing or can't be read. Delete the sticker and add it again.",
+  "issueCorrupted": "The file is damaged. Delete the sticker and add it again.",
+  "issueTooLarge": "The file is too big for WhatsApp (max. 100 kB, or 500 kB if animated). Edit and save the sticker to shrink it.",
+  "issueWrongDimensions": "The size isn't 512x512 pixels. Edit and save the sticker to resize it.",
+  "issueNotAnimated": "Not animated, but this is an animated pack. Edit and save the sticker to convert it, or add it to a static pack.",
+  "issueAnimated": "Animated, but this is a static pack. Edit and save the sticker to make it static, or add it to an animated pack.",
+  "issueFrameTooShort": "Some frames of the animation are too short for WhatsApp. Edit and save the sticker to fix them.",
+  "issueAnimationTooLong": "The animation is longer than 10 seconds. Edit and save the sticker to cut it.",
+  "issueTooManyEmojis": "More than 3 emojis. Open the sticker and remove some.",
+  "whatsappRejectedPack": "WhatsApp refused the pack for this reason:\n\n{reason}",
+  "@whatsappRejectedPack": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "whatsappRejectedPackUnknown": "WhatsApp refused the pack without saying why. The app checked the pack and found no problem.\n\nUpdate WhatsApp and try again. If it still fails, try with fewer stickers to find the one causing it, and report the issue on GitHub."
 }

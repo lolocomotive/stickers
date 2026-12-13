@@ -450,11 +450,11 @@ class StickerPackPageState extends State<StickerPackPage> {
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (widget.pack.stickers.length < 3)
+                            if (widget.pack.stickers.isEmpty)
                               Opacity(
                                 opacity: .7,
                                 child: Text(
-                                  AppLocalizations.of(context)!.youNeedAtLeast3Stickers,
+                                  AppLocalizations.of(context)!.youNeedAtLeast1Sticker,
                                   textAlign: TextAlign.center,
                                 ),
                               ),
@@ -479,9 +479,9 @@ class StickerPackPageState extends State<StickerPackPage> {
                                 Expanded(
                                   flex: 2,
                                   child: FilledButton(
-                                    onPressed: widget.pack.stickers.length < 3
+                                    onPressed: widget.pack.stickers.isEmpty
                                         ? null
-                                        : () => sendToWhatsappWithErrorHandling(widget.pack, context),
+                                        : () => sendToWhatsapp(widget.pack),
                                     child: Text(AppLocalizations.of(context)!.addToWhatsapp),
                                   ),
                                 ),
