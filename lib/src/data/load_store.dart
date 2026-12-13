@@ -519,6 +519,7 @@ Future<void> _addImportedPack(StickerPack pack, {required String root}) async {
     rethrow;
   }
   packs.add(pack);
+  StickerPreviews.createAll([pack]);
 }
 
 /// Installs the fonts bundled with an exported pack.
@@ -600,6 +601,7 @@ Future<void> cleanUpPacks() async {
     debugPrint("Couldn't clean up packs: $e");
   }
   await StickerPreviews.retain(packs);
+  StickerPreviews.createAll(packs);
   WhatsappStickers.retainStickerPacks(packs.map((pack) => pack.id)).catchError((Object e) {
     debugPrint("Couldn't remove deleted packs from WhatsApp: $e");
     return false;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,12 +12,14 @@ import 'package:stickers/src/globals.dart';
 /// Small versions of the animated stickers, played instead of them in lists.
 ///
 /// Decoding them is several times faster, especially on devices with a low
-/// resolution. They are created the first time a sticker is shown.
+/// resolution. They are created in the background, starting with the stickers being shown.
 abstract final class StickerPreviews {
   static const _methodChannel = MethodChannel('de.loicezt.stickers/methods');
 
   /// Side length in pixels, about that of the stickers on the page of a pack.
-  static final size = (120 * PlatformDispatcher.instance.views.first.devicePixelRatio).round().clamp(160, 320);
+  ///
+  /// Uses the display, as the view has no pixel ratio yet when the app starts on a locked screen.
+  static final size = (120 * PlatformDispatcher.instance.displays.first.devicePixelRatio).round().clamp(160, 320);
 
   /// Names of the existing previews.
   static final _ready = <String>{};
@@ -25,10 +28,13 @@ abstract final class StickerPreviews {
   static final _unavailable = <String>{};
 
   static final _requests = <String, Completer<File?>>{};
-  static bool _creating = false;
 
-  /// The request whose preview is being created.
-  static Completer<File?>? _current;
+  /// Names of the stickers whose preview wasn't requested yet, see [createAll].
+  static final _later = Queue<String>();
+
+  /// Names of the stickers whose preview is being created.
+  static final _creating = <String>{};
+  static const _maxCreating = 3;
 
   /// Finds the existing previews. Must be done before the others are used.
   static Future<void> load() async {
@@ -63,44 +69,65 @@ abstract final class StickerPreviews {
     return request.future;
   }
 
+  /// Creates the missing previews of the stickers in [packs], while none is being requested.
+  static void createAll(Iterable<StickerPack> packs) {
+    for (final pack in packs.where((pack) => pack.animated)) {
+      _later.addAll([for (final sticker in pack.stickers) relativePath(sticker.source, packsDir)]);
+    }
+    _createNext();
+  }
+
+  /// The next preview to create, if there is one and it can be created now.
+  static String? _next() {
+    if (_creating.length == _maxCreating) return null;
+    // The last requested ones are the most likely to still be shown.
+    final requested = _requests.keys.where((name) => !_creating.contains(name)).lastOrNull;
+    if (requested != null) return requested;
+    // One at a time, as more would slow down scrolling.
+    while (_creating.isEmpty && _later.isNotEmpty) {
+      final name = _later.removeFirst();
+      if (_ready.contains(name) || _unavailable.contains(name)) continue;
+      _requests[name] = Completer();
+      return name;
+    }
+    return null;
+  }
+
   static Future<void> _createNext() async {
-    if (_creating) return;
-    _creating = true;
-    while (_requests.isNotEmpty) {
-      // The last requested ones are the most likely to still be shown.
-      final name = _requests.keys.last;
-      final request = _current = _requests[name]!;
-      var created = false;
-      try {
-        created =
-            await _methodChannel.invokeMethod<bool>('createPreview', {
-              'source': "$packsDir/$name",
-              'target': _file(name).path,
-              'size': size,
-            }) ??
-            false;
-      } catch (e) {
-        debugPrint("Couldn't create the preview of $name: $e");
-      }
-      if (_requests[name] != request) {
-        // Removed meanwhile, so the preview may be of the previous file.
-        if (created && !_ready.contains(name)) await _delete(name);
-        request.complete(null);
-        continue;
-      }
+    final name = _next();
+    if (name == null) return;
+    _creating.add(name);
+    final request = _requests[name]!;
+    var created = false;
+    try {
+      created =
+          await _methodChannel.invokeMethod<bool>('createPreview', {
+            'source': "$packsDir/$name",
+            'target': _file(name).path,
+            'size': size,
+          }) ??
+          false;
+    } catch (e) {
+      debugPrint("Couldn't create the preview of $name: $e");
+    }
+    // Otherwise the sticker was removed meanwhile, so the preview may be of the previous file.
+    final isValid = _requests[name] == request;
+    if (isValid) {
       _requests.remove(name);
       (created ? _ready : _unavailable).add(name);
-      request.complete(created ? _file(name) : null);
+    } else if (created) {
+      await _delete(name);
     }
-    _current = null;
-    _creating = false;
+    _creating.remove(name);
+    request.complete(isValid && created ? _file(name) : null);
+    _createNext();
   }
 
   /// Deletes the preview of the sticker at [source]. Must be called when the sticker is deleted or overwritten.
   static Future<void> remove(String source) async {
     final name = relativePath(source, packsDir);
     final request = _requests.remove(name);
-    if (request != _current) request?.complete(null);
+    if (!_creating.contains(name)) request?.complete(null);
     _unavailable.remove(name);
     if (_ready.remove(name)) await _delete(name);
   }

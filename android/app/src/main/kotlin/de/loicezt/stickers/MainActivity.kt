@@ -42,10 +42,11 @@ class MainActivity : FlutterActivity() {
         Dispatchers.Main + SupervisorJob()
     )
 
-    // A single thread of low priority, to not slow down the stickers being played meanwhile.
-    private val previewDispatcher = Executors.newSingleThreadExecutor { task ->
+    // Of low priority, to not slow down the stickers being played meanwhile. Not THREAD_PRIORITY_BACKGROUND, which
+    // only uses the slowest cores.
+    private val previewDispatcher = Executors.newFixedThreadPool(3) { task ->
         Thread({
-            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND - 1)
             task.run()
         }, "previews")
     }.asCoroutineDispatcher()

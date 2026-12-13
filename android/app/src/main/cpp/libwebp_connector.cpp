@@ -1,5 +1,7 @@
 #include <jni.h>
+#include <algorithm>
 #include <string>
+#include <vector>
 #include <android/log.h>
 
 // libwebp headers
@@ -9,6 +11,7 @@
 #include "src/webp/mux.h"
 #include "src/webp/decode.h"
 #include "src/webp/demux.h"
+#include "draw_fitted.h"
 
 // Define a logging tag
 #define LOG_TAG "NativeEncoder"
@@ -545,7 +548,7 @@ Java_de_loicezt_stickers_video_LibWebP_nativeCreatePreview(
     WebPConfig config;
     if (!WebPConfigInit(&config)) return nullptr;
     config.quality = 45;
-    config.method = 2;
+    config.method = 1;
     // Both make decoding a lot faster.
     config.filter_strength = 0;
     config.alpha_quality = 30;
@@ -555,8 +558,12 @@ Java_de_loicezt_stickers_video_LibWebP_nativeCreatePreview(
     WebPData data = {reinterpret_cast<const uint8_t *>(bytes),
                      static_cast<size_t>(env->GetArrayLength(webp))};
 
-    WebPAnimDecoder *decoder = WebPAnimDecoderNew(&data, nullptr);
+    WebPAnimDecoderOptions options;
+    WebPAnimDecoderOptionsInit(&options);
+    options.color_mode = MODE_rgbA; // Premultiplied, to be scaled
+    WebPAnimDecoder *decoder = WebPAnimDecoderNew(&data, &options);
     WebPAnimInfo info;
+    std::vector<uint8_t> scaled(static_cast<size_t>(size) * size * 4);
     WebPAnimEncoder *encoder = nullptr;
     if (decoder != nullptr && WebPAnimDecoderGetInfo(decoder, &info) && info.frame_count > 1) {
         encoder = WebPAnimEncoderNew(size, size, nullptr);
@@ -572,11 +579,18 @@ Java_de_loicezt_stickers_video_LibWebP_nativeCreatePreview(
             ok = false;
             break;
         }
-        pic.width = static_cast<int>(info.canvas_width);
-        pic.height = static_cast<int>(info.canvas_height);
+        // A lot faster than WebPPictureRescale.
+        drawFitted(pixels, static_cast<int>(info.canvas_width), static_cast<int>(info.canvas_height), scaled.data(),
+                   size, size * 4);
+        for (size_t i = 0; i < scaled.size(); i += 4) {
+            const int alpha = scaled[i + 3];
+            if (alpha == 0 || alpha == 255) continue;
+            for (int c = 0; c < 3; c++) scaled[i + c] = std::min(scaled[i + c] * 255 / alpha, 255);
+        }
+        pic.width = size;
+        pic.height = size;
         pic.use_argb = 1;
-        ok = WebPPictureImportRGBA(&pic, pixels, pic.width * 4)
-             && WebPPictureRescale(&pic, size, size)
+        ok = WebPPictureImportRGBA(&pic, scaled.data(), size * 4)
              && WebPAnimEncoderAdd(encoder, &pic, start, &config);
         WebPPictureFree(&pic);
         start = end;

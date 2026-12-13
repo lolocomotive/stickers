@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/sticker.dart';
@@ -12,11 +13,18 @@ import 'package:stickers/src/widgets/sticker_player.dart';
 import 'package:stickers/src/widgets/sticker_thumbnail.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   setUp(() {
     final root = Directory.systemTemp.path.replaceAll("\\", "/");
     packsDir = "$root/packs";
     previewsDir = "$root/previews";
     AnimatedSticker.createPlayer = (_) => _FakePlayer();
+    // No previews, so the stickers themselves are played.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('de.loicezt.stickers/methods'),
+      (_) async => false,
+    );
   });
 
   Widget app(Widget home) => MaterialApp(
@@ -38,7 +46,7 @@ void main() {
 
   testWidgets("only stickers in view play", (tester) async {
     await tester.pumpWidget(app(list()));
-    await tester.pump();
+    await tester.pumpAndSettle();
     // The test screen is 600 high, and the list also builds the items up to 250 below.
     expect(player(tester, 5).isPlaying, isTrue);
     expect(player(tester, 6).isPlaying, isFalse);
@@ -51,7 +59,7 @@ void main() {
 
   testWidgets("stickers pause below a dialog, but not in it", (tester) async {
     await tester.pumpWidget(app(list()));
-    await tester.pump();
+    await tester.pumpAndSettle();
     showDialog(
       context: tester.element(find.byType(ListView)),
       builder: (_) => Dialog(

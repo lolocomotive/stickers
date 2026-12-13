@@ -89,7 +89,7 @@ class _StickerThumbnailState extends State<StickerThumbnail> {
   }
 }
 
-/// Plays the animated sticker [file], or its preview once it exists (see [StickerPreviews]).
+/// Plays the preview of the animated sticker [file] (see [StickerPreviews]), or shows its first frame until it exists.
 ///
 /// Only plays while it is in view and the page isn't covered by another page or a dialog.
 class AnimatedSticker extends StatefulWidget {
@@ -108,6 +108,9 @@ class AnimatedStickerState extends State<AnimatedSticker> {
   late final StickerPlayer player;
   File? _preview;
 
+  /// False while the preview is being created, as playing many full size stickers is too slow.
+  bool _canPlay = false;
+
   /// The scrollables around this widget.
   final _scrollables = <ScrollableState>[];
   final _positions = <ScrollPosition>[];
@@ -118,7 +121,8 @@ class AnimatedStickerState extends State<AnimatedSticker> {
     super.initState();
     _preview = StickerPreviews.of(widget.file.path);
     player = AnimatedSticker.createPlayer((_preview ?? widget.file).path);
-    if (_preview == null) _createPreview();
+    _canPlay = _preview != null;
+    if (!_canPlay) _createPreview();
   }
 
   @override
@@ -147,6 +151,7 @@ class AnimatedStickerState extends State<AnimatedSticker> {
     // The file was overwritten, which removes its preview.
     if (StickerPreviews.of(widget.file.path)?.path != _preview?.path) {
       _preview = null;
+      _canPlay = false;
       player.open(widget.file.path);
       _createPreview();
     }
@@ -176,7 +181,10 @@ class AnimatedStickerState extends State<AnimatedSticker> {
       _checkScheduled = false;
       if (!mounted) return;
       // There is no route while being dragged.
-      player.isPlaying = (ModalRoute.isCurrentOf(context) ?? true) && _isInView();
+      final isVisible = (ModalRoute.isCurrentOf(context) ?? true) && _isInView();
+      player.isPlaying = isVisible && _canPlay;
+      // The preview is needed before those of the stickers out of view.
+      if (isVisible && !_canPlay) StickerPreviews.create(widget.file.path);
     });
   }
 
@@ -193,10 +201,14 @@ class AnimatedStickerState extends State<AnimatedSticker> {
   }
 
   Future<void> _createPreview() async {
-    final preview = await StickerPreviews.create(widget.file.path);
-    if (preview == null || !mounted) return;
+    final path = widget.file.path;
+    final preview = await StickerPreviews.create(path);
+    if (!mounted || widget.file.path != path || _canPlay) return;
     _preview = preview;
-    player.open(preview.path);
+    _canPlay = true;
+    if (preview != null) player.open(preview.path);
+    _scheduleCheck();
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
