@@ -1,18 +1,16 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:stickers/src/checker_painter.dart';
+import 'package:stickers/src/data/sticker_previews.dart';
+import 'package:stickers/src/widgets/sticker_player.dart';
 
-/// A performance-optimized thumbnail widget for stickers.
+/// Shows a sticker in a list, over a checkerboard showing its transparency.
 ///
-/// Automatically calculates target decode dimensions in physical display
-/// pixels (`cacheWidth` / `cacheHeight`) using [MediaQueryData.devicePixelRatio]
-/// so that Skia/Impeller decodes an appropriately sized bitmap in memory rather
-/// than the full 512x512 image.
-///
-/// Also encapsulates [CheckerPainter] for transparency visualization and isolates
-/// rasterization using [RepaintBoundary].
-class StickerThumbnail extends StatelessWidget {
+/// Animated stickers only play while they can be seen. Others are decoded at
+/// the size they are displayed at.
+class StickerThumbnail extends StatefulWidget {
   final File file;
 
   /// Displayed width and height. When null, the incoming constraints are used.
@@ -25,10 +23,36 @@ class StickerThumbnail extends StatelessWidget {
   });
 
   @override
+  State<StickerThumbnail> createState() => _StickerThumbnailState();
+}
+
+class _StickerThumbnailState extends State<StickerThumbnail> {
+  late bool _isAnimated = StickerPreviews.isAnimated(widget.file);
+
+  @override
+  void didUpdateWidget(StickerThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _isAnimated = StickerPreviews.isAnimated(widget.file);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (targetSize != null) {
-      return _buildImage(context, targetSize, targetSize);
-    }
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: CheckerPainter(context),
+        child: _isAnimated
+            ? SizedBox.square(
+                dimension: widget.targetSize,
+                child: AnimatedSticker(key: ValueKey(widget.file.path), file: widget.file),
+              )
+            : _buildStill(context),
+      ),
+    );
+  }
+
+  Widget _buildStill(BuildContext context) {
+    final targetSize = widget.targetSize;
+    if (targetSize != null) return _buildImage(context, targetSize, targetSize);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -52,20 +76,141 @@ class StickerThumbnail extends StatelessWidget {
       cacheH = (h * dpr).round().clamp(1, 512);
     }
 
-    return RepaintBoundary(
-      child: CustomPaint(
-        painter: CheckerPainter(context),
-        child: Image.file(
-          file,
-          width: w,
-          height: h,
-          fit: BoxFit.contain,
-          cacheWidth: cacheW,
-          cacheHeight: cacheH,
-          filterQuality: FilterQuality.medium,
-          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-        ),
-      ),
+    return Image.file(
+      widget.file,
+      width: w,
+      height: h,
+      fit: BoxFit.contain,
+      cacheWidth: cacheW,
+      cacheHeight: cacheH,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
     );
   }
+}
+
+/// Plays the animated sticker [file], or its preview once it exists (see [StickerPreviews]).
+///
+/// Only plays while it is in view and the page isn't covered by another page or a dialog.
+class AnimatedSticker extends StatefulWidget {
+  const AnimatedSticker({super.key, required this.file});
+
+  final File file;
+
+  @visibleForTesting
+  static StickerPlayer Function(String path) createPlayer = StickerPlayer.new;
+
+  @override
+  State<AnimatedSticker> createState() => AnimatedStickerState();
+}
+
+class AnimatedStickerState extends State<AnimatedSticker> {
+  late final StickerPlayer player;
+  File? _preview;
+
+  /// The scrollables around this widget.
+  final _scrollables = <ScrollableState>[];
+  final _positions = <ScrollPosition>[];
+  bool _checkScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _preview = StickerPreviews.of(widget.file.path);
+    player = AnimatedSticker.createPlayer((_preview ?? widget.file).path);
+    if (_preview == null) _createPreview();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scrollables = <ScrollableState>[];
+    for (var s = Scrollable.maybeOf(context); s != null; s = Scrollable.maybeOf(s.context)) {
+      scrollables.add(s);
+    }
+    final positions = [for (final s in scrollables) s.position];
+    if (!listEquals(positions, _positions)) {
+      _unsubscribe();
+      _scrollables.addAll(scrollables);
+      for (final position in positions) {
+        _positions.add(position..addListener(_scheduleCheck));
+      }
+    }
+    // So this is called when the page gets covered or uncovered.
+    ModalRoute.isCurrentOf(context);
+    _scheduleCheck();
+  }
+
+  @override
+  void didUpdateWidget(AnimatedSticker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The file was overwritten, which removes its preview.
+    if (StickerPreviews.of(widget.file.path)?.path != _preview?.path) {
+      _preview = null;
+      player.open(widget.file.path);
+      _createPreview();
+    }
+    _scheduleCheck();
+  }
+
+  @override
+  void dispose() {
+    _unsubscribe();
+    player.dispose();
+    super.dispose();
+  }
+
+  void _unsubscribe() {
+    for (final position in _positions) {
+      position.removeListener(_scheduleCheck);
+    }
+    _positions.clear();
+    _scrollables.clear();
+  }
+
+  /// Positions notify before the layout they cause, so the check waits for the end of the frame.
+  void _scheduleCheck() {
+    if (_checkScheduled) return;
+    _checkScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkScheduled = false;
+      if (!mounted) return;
+      // There is no route while being dragged.
+      player.isPlaying = (ModalRoute.isCurrentOf(context) ?? true) && _isInView();
+    });
+  }
+
+  /// Lists also build the items just outside of their view.
+  bool _isInView() {
+    final box = context.findRenderObject() as RenderBox;
+    for (final scrollable in _scrollables) {
+      final viewport = scrollable.context.findRenderObject();
+      if (viewport is! RenderBox || !viewport.hasSize) continue;
+      final rect = MatrixUtils.transformRect(box.getTransformTo(viewport), Offset.zero & box.size);
+      if (!rect.overlaps(Offset.zero & viewport.size)) return false;
+    }
+    return true;
+  }
+
+  Future<void> _createPreview() async {
+    final preview = await StickerPreviews.create(widget.file.path);
+    if (preview == null || !mounted) return;
+    _preview = preview;
+    player.open(preview.path);
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _PlayerPainter(player), size: Size.infinite);
+}
+
+class _PlayerPainter extends CustomPainter {
+  _PlayerPainter(this.player) : super(repaint: player);
+
+  final StickerPlayer player;
+
+  @override
+  void paint(Canvas canvas, Size size) => player.paint(canvas, size);
+
+  @override
+  bool shouldRepaint(_PlayerPainter oldDelegate) => false;
 }
