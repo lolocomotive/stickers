@@ -116,6 +116,7 @@ class StickerPack {
 
   /// Uses a copy of the sticker at [source] as tray icon, and saves the packs.
   Future<void> setTray(String source) async {
+    await cleanUpFinished();
     await Directory(directory).create(recursive: true);
     final output = await File(source).copy("$directory/tray.${extensionOf(source)}");
     await FileImage(output).evict();
@@ -137,6 +138,7 @@ class StickerPack {
 
   /// Makes [data], a WebP image, the tray icon and saves the packs.
   Future<void> setTrayData(Uint8List data) async {
+    await cleanUpFinished();
     await Directory(directory).create(recursive: true);
     final output = File("$directory/tray.webp");
     await output.writeAsBytes(data, flush: true);

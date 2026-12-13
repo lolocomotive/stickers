@@ -36,8 +36,7 @@ void main() async {
   tasks.add(getPacks().then((value) async {
     packs = value;
     debugPrint("Added packs");
-    // Runs before the app starts, so no sticker is being added while unused files are removed.
-    await cleanUpPacks();
+    await scheduleCleanUp();
   }));
 
   // It's okay to not wait for this to be finished before we start the app

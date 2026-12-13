@@ -327,6 +327,7 @@ const _trashPrefix = ".trash_";
 
 /// Removes [pack] from [packs] and WhatsApp, saves the packs, then deletes its files.
 Future<void> deletePack(StickerPack pack) async {
+  await cleanUpFinished();
   packs.remove(pack);
   await savePacks(packs);
   try {
@@ -357,6 +358,7 @@ String _uniquePackId(String id) {
 }
 
 Future<void> importPack(File f) async {
+  await cleanUpFinished();
   //TODO show progress
   Stopwatch sw = Stopwatch()..start();
   Directory unzipDir = Directory("$mediaCacheDir/import_${uid()}/");
@@ -552,12 +554,29 @@ Future<List<StickerPack>> getPacks() async {
   return List.empty(growable: true);
 }
 
+bool _cleanUpScheduled = false;
+Future<void>? _cleanUp;
+
+/// Runs [cleanUpPacks] once the app is shown, as it goes through the files of every pack.
+///
+/// Waits for it when the packs were stored by an older version, which is only the case once.
+Future<void> scheduleCleanUp() async {
+  _cleanUpScheduled = true;
+  if (_hasAbsolutePaths) return cleanUpFinished();
+  WidgetsBinding.instance.waitUntilFirstFrameRasterized.then((_) => cleanUpFinished());
+}
+
+/// Must be awaited before writing files into the directory of a pack. Starts the scheduled clean up if needed.
+Future<void> cleanUpFinished() async {
+  if (_cleanUpScheduled) await (_cleanUp ??= cleanUpPacks());
+}
+
 /// Brings the pack files in line with [packs], after they are loaded:
 /// - Stores the paths written by older versions relative to [packsDir].
 /// - Finishes deleting packs, and deletes the files no pack uses.
 /// - Removes deleted packs from WhatsApp.
 ///
-/// Must run before anything adds stickers, whose files would look unused.
+/// Must not run while anything adds stickers, whose files would look unused. See [cleanUpFinished].
 Future<void> cleanUpPacks() async {
   try {
     if (_hasAbsolutePaths) {
@@ -570,7 +589,8 @@ Future<void> cleanUpPacks() async {
         await entry.delete(recursive: true);
       }
     }
-    for (final pack in packs) {
+    // Packs can be created meanwhile.
+    for (final pack in packs.toList()) {
       await _deleteUnusedFiles(pack);
     }
   } catch (e) {
@@ -743,6 +763,7 @@ Future<Uint8List> _cropSticker(
 /// The background of [editorData] is copied next to the sticker. The caller
 /// keeps ownership of the original.
 Future<void> addToPack(StickerPack pack, Uint8List data, {EditorData? editorData, int? replace}) async {
+  await cleanUpFinished();
   final dir = pack.directory;
   await Directory(dir).create(recursive: true);
   // This is enough to avoid filename collisions

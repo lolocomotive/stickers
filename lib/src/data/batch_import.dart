@@ -30,6 +30,7 @@ Future<void> saveStickerBatch(StickerPack pack, List<Uint8List> images) async {
   if (pack.animated || pack.stickers.length + images.length > 30) {
     throw StateError('The selected images do not fit in this static sticker pack.');
   }
+  await cleanUpFinished();
   await Directory(pack.directory).create(recursive: true);
   final first = pack.stickers.length;
   // Same naming as addToPack.
