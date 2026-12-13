@@ -67,9 +67,11 @@ class OverlayAndEncode {
             return
         }
 
+        // Set before returning: Flutter listens for updates right after, and would
+        // otherwise mistake the result of the previous run for this one's.
+        _progress.value = ProgressState()
+        _status.value = State.RUNNING
         encodeJob = scope.launch {
-            _status.value = State.RUNNING
-            _progress.value = ProgressState()
             try {
                 // MODIFIED: Pass maxFps to the encoding function
                 val webpData = doOverlayAndEncode(videoFile, overlayFile, config, maxFps)

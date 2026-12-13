@@ -21,7 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -229,15 +229,17 @@ class MainActivity : FlutterActivity() {
                     // Combine both state and progress flows into a single stream
                     eventScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
                     eventScope?.launch {
-                        cropAndScale.status.combine(cropAndScale.progress) { status, progress ->
-                            mapOf(
-                                "status" to status.name,
-                                "progress" to progress.progress,
-                                "currentFrame" to progress.currentFrame,
-                                "totalFrames" to progress.totalFrames
+                        merge(cropAndScale.status, cropAndScale.progress).collect {
+                            // Read the current values, as the emitted one may predate a call to start
+                            val progress = cropAndScale.progress.value
+                            events.success(
+                                mapOf(
+                                    "status" to cropAndScale.status.value.name,
+                                    "progress" to progress.progress,
+                                    "currentFrame" to progress.currentFrame,
+                                    "totalFrames" to progress.totalFrames
+                                )
                             )
-                        }.collect { update ->
-                            events.success(update)
                         }
                     }
                 }
@@ -260,15 +262,17 @@ class MainActivity : FlutterActivity() {
 
                     eventScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
                     eventScope?.launch {
-                        overlayAndEncode.status.combine(overlayAndEncode.progress) { status, progress ->
-                            mapOf(
-                                "status" to status.name,
-                                "progress" to progress.progress,
-                                "currentFrame" to progress.currentFrame,
-                                "totalFrames" to progress.totalFrames
+                        merge(overlayAndEncode.status, overlayAndEncode.progress).collect {
+                            // Read the current values, as the emitted one may predate a call to start
+                            val progress = overlayAndEncode.progress.value
+                            events.success(
+                                mapOf(
+                                    "status" to overlayAndEncode.status.value.name,
+                                    "progress" to progress.progress,
+                                    "currentFrame" to progress.currentFrame,
+                                    "totalFrames" to progress.totalFrames
+                                )
                             )
-                        }.collect { update ->
-                            events.success(update)
                         }
                     }
                 }
