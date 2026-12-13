@@ -143,6 +143,12 @@ class LibWebP {
      */
     external fun nativeEncodeStill(rgba: ByteArray, width: Int, height: Int, config: WebPConfig): ByteArray?
 
+    /**
+     * Re-encodes an animated WebP scaled to [size]x[size], to be decoded as fast as possible.
+     * @return The WebP bytes, or null if the image isn't animated or on failure.
+     */
+    external fun nativeCreatePreview(webp: ByteArray, size: Int): ByteArray?
+
     companion object {
         init {
             System.loadLibrary("stickers")

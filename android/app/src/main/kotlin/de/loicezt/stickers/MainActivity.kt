@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
+import android.os.Process
 import androidx.annotation.NonNull
 import androidx.annotation.RequiresApi
 import de.loicezt.stickers.video.CropAndScale
@@ -20,11 +21,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val METHOD_CHANNEL_NAME = "de.loicezt.stickers/methods"
@@ -37,6 +41,14 @@ class MainActivity : FlutterActivity() {
     private val scope = CoroutineScope(
         Dispatchers.Main + SupervisorJob()
     )
+
+    // A single thread of low priority, to not slow down the stickers being played meanwhile.
+    private val previewDispatcher = Executors.newSingleThreadExecutor { task ->
+        Thread({
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+            task.run()
+        }, "previews")
+    }.asCoroutineDispatcher()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         handleViewIntent(intent)
@@ -159,6 +171,19 @@ class MainActivity : FlutterActivity() {
                         } else {
                             result.success(bytes)
                         }
+                    }
+                }
+
+                "createPreview" -> {
+                    val args = call.arguments as Map<*, *>
+                    val source = File(args["source"] as String)
+                    val target = File(args["target"] as String)
+                    val size = args["size"] as Int
+                    scope.launch {
+                        val created = withContext(previewDispatcher) {
+                            createPreview(source, target, size)
+                        }
+                        result.success(created)
                     }
                 }
 
@@ -285,8 +310,23 @@ class MainActivity : FlutterActivity() {
         )
     }
 
+    /** Returns whether [target] was created, which isn't the case if [source] isn't animated. */
+    private fun createPreview(source: File, target: File, size: Int): Boolean {
+        try {
+            val bytes = LibWebP().nativeCreatePreview(source.readBytes(), size) ?: return false
+            target.parentFile?.mkdirs()
+            // Renamed once complete, so a partial file is never used.
+            val temporary = File("${target.path}.tmp")
+            temporary.writeBytes(bytes)
+            return temporary.renameTo(target)
+        } catch (e: IOException) {
+            return false
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        previewDispatcher.close()
         cropAndScale.release()
         scope.cancel()
     }

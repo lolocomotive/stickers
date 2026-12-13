@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:stickers/src/data/load_store.dart';
+import 'package:stickers/src/data/sticker_previews.dart';
 import 'package:stickers/src/data/storage.dart';
 import 'package:stickers/src/fonts_api/fonts_registry.dart';
 import 'package:stickers/src/globals.dart';
@@ -30,6 +31,8 @@ void main() async {
       'SIL Open Font License\n\n$license',
     );
   });
+
+  tasks.add(StickerPreviews.load());
 
   tasks.add(Settings.load().then((value) => settings = value));
 
@@ -63,8 +66,9 @@ void main() async {
 /// │                                       // Android may delete it while the app is running, which breaks the app
 /// │   ├── exported_packs                  // Packs and stickers being shared, emptied after sharing and on startup
 /// │   ├── fonts                           // Font previews downloaded by the fonts manager
-/// │   └── media                           // Where media gets stored before getting cropped and processed into a
-/// │                                       // sticker, emptied on startup
+/// │   ├── media                           // Where media gets stored before getting cropped and processed into a
+/// │   │                                   // sticker, emptied on startup
+/// │   └── previews                        // Small versions of animated stickers, named like the stickers in packs
 /// ├── custom_fonts                        // Fonts installed from a file or an imported pack
 /// ├── flutter_assets
 /// │   ...
@@ -90,6 +94,7 @@ Future<void> createDirs() async {
   fontsCacheDir = "${value.path}/cache/fonts";
   exportCacheDir = "${value.path}/cache/exported_packs";
   mediaCacheDir = "${value.path}/cache/media";
+  previewsDir = "${value.path}/cache/previews";
   bundledFontsDir = "${value.path}/bundled_fonts";
   googleFontsDir = "${value.path}/google_fonts";
   customFontsDir = "${value.path}/custom_fonts";
@@ -99,6 +104,7 @@ Future<void> createDirs() async {
     Directory(fontsCacheDir).create(recursive: true),
     Directory(exportCacheDir).create(recursive: true),
     Directory(mediaCacheDir).create(recursive: true),
+    Directory(previewsDir).create(recursive: true),
     Directory(bundledFontsDir).create(recursive: true),
     Directory(googleFontsDir).create(recursive: true),
     Directory(customFontsDir).create(recursive: true),

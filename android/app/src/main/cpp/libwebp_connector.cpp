@@ -8,6 +8,7 @@
 #include "src/webp/encode.h"
 #include "src/webp/mux.h"
 #include "src/webp/decode.h"
+#include "src/webp/demux.h"
 
 // Define a logging tag
 #define LOG_TAG "NativeEncoder"
@@ -527,6 +528,79 @@ Java_de_loicezt_stickers_video_LibWebP_nativeEncodeStill(
 
     WebPMemoryWriterClear(&writer);
     WebPPictureFree(&pic);
+    return result;
+}
+
+/**
+ * Re-encodes an animated WebP scaled to [size]x[size], to be decoded as fast as possible.
+ * @return The WebP bytes, or null if the image isn't animated or on failure.
+ */
+JNIEXPORT jbyteArray JNICALL
+Java_de_loicezt_stickers_video_LibWebP_nativeCreatePreview(
+        JNIEnv *env,
+        jobject /* this */,
+        jbyteArray webp,
+        jint size) {
+
+    WebPConfig config;
+    if (!WebPConfigInit(&config)) return nullptr;
+    config.quality = 45;
+    config.method = 2;
+    // Both make decoding a lot faster.
+    config.filter_strength = 0;
+    config.alpha_quality = 30;
+
+    jbyte *bytes = env->GetByteArrayElements(webp, nullptr);
+    if (bytes == nullptr) return nullptr;
+    WebPData data = {reinterpret_cast<const uint8_t *>(bytes),
+                     static_cast<size_t>(env->GetArrayLength(webp))};
+
+    WebPAnimDecoder *decoder = WebPAnimDecoderNew(&data, nullptr);
+    WebPAnimInfo info;
+    WebPAnimEncoder *encoder = nullptr;
+    if (decoder != nullptr && WebPAnimDecoderGetInfo(decoder, &info) && info.frame_count > 1) {
+        encoder = WebPAnimEncoderNew(size, size, nullptr);
+    }
+
+    bool ok = encoder != nullptr;
+    int start = 0; // Of the current frame
+    while (ok && WebPAnimDecoderHasMoreFrames(decoder)) {
+        uint8_t *pixels;
+        int end;
+        WebPPicture pic;
+        if (!WebPAnimDecoderGetNext(decoder, &pixels, &end) || !WebPPictureInit(&pic)) {
+            ok = false;
+            break;
+        }
+        pic.width = static_cast<int>(info.canvas_width);
+        pic.height = static_cast<int>(info.canvas_height);
+        pic.use_argb = 1;
+        ok = WebPPictureImportRGBA(&pic, pixels, pic.width * 4)
+             && WebPPictureRescale(&pic, size, size)
+             && WebPAnimEncoderAdd(encoder, &pic, start, &config);
+        WebPPictureFree(&pic);
+        start = end;
+    }
+
+    jbyteArray result = nullptr;
+    WebPData output;
+    WebPDataInit(&output);
+    if (ok
+        && WebPAnimEncoderAdd(encoder, nullptr, start, nullptr)
+        && WebPAnimEncoderAssemble(encoder, &output)) {
+        result = env->NewByteArray(static_cast<jsize>(output.size));
+        if (result != nullptr) {
+            env->SetByteArrayRegion(result, 0, static_cast<jsize>(output.size),
+                                    reinterpret_cast<const jbyte *>(output.bytes));
+        }
+    } else if (encoder != nullptr) {
+        LOGE("nativeCreatePreview failed: %s", WebPAnimEncoderGetError(encoder));
+    }
+
+    WebPDataClear(&output);
+    WebPAnimEncoderDelete(encoder);
+    WebPAnimDecoderDelete(decoder);
+    env->ReleaseByteArrayElements(webp, bytes, JNI_ABORT);
     return result;
 }
 

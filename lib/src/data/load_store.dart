@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_encoding.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
+import 'package:stickers/src/data/sticker_previews.dart';
 import 'package:stickers/src/data/storage.dart';
 import 'package:stickers/src/fonts_api/fonts_registry.dart';
 import 'package:stickers/src/globals.dart';
@@ -301,6 +302,7 @@ Future<List<XFile>> convertStickers(
 }
 
 Future<void> deleteStickerFiles(Sticker sticker) async {
+  await StickerPreviews.remove(sticker.source);
   try {
     final file = File(sticker.source);
     if (await file.exists()) {
@@ -340,6 +342,7 @@ Future<void> deletePack(StickerPack pack) async {
   } catch (e) {
     debugPrint("Failed to delete pack directory: $e");
   }
+  await StickerPreviews.retain(packs);
   try {
     await WhatsappStickers.removeStickerPack(pack.id);
   } catch (e) {
@@ -596,6 +599,7 @@ Future<void> cleanUpPacks() async {
   } catch (e) {
     debugPrint("Couldn't clean up packs: $e");
   }
+  await StickerPreviews.retain(packs);
   WhatsappStickers.retainStickerPacks(packs.map((pack) => pack.id)).catchError((Object e) {
     debugPrint("Couldn't remove deleted packs from WhatsApp: $e");
     return false;

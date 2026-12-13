@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_editor/image_editor.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker.dart';
+import 'package:stickers/src/data/sticker_previews.dart';
 import 'package:stickers/src/data/storage.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
@@ -120,6 +121,7 @@ class StickerPack {
     await Directory(directory).create(recursive: true);
     final output = await File(source).copy("$directory/tray.${extensionOf(source)}");
     await FileImage(output).evict();
+    await StickerPreviews.remove(output.path);
     await _replaceTray(output.path);
   }
 
@@ -143,6 +145,7 @@ class StickerPack {
     final output = File("$directory/tray.webp");
     await output.writeAsBytes(data, flush: true);
     await FileImage(output).evict();
+    await StickerPreviews.remove(output.path);
     await _replaceTray(output.path);
   }
 }
