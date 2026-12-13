@@ -27,6 +27,7 @@ import 'package:stickers/src/video/gif_transcoder.dart';
 import 'package:stickers/src/video/overlay_encode.dart';
 import 'package:stickers/src/widgets/draw_layer.dart';
 import 'package:stickers/src/widgets/text_layer.dart';
+import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
 import 'package:vector_math/vector_math_64.dart' hide Colors;
 import 'package:video_player/video_player.dart';
 
@@ -704,7 +705,10 @@ class _EditPageState extends State<EditPage> {
 
   Future<Uint8List> exportAnimatedSticker(RenderRepaintBoundary layers, BuildContext context) async {
     if (_isWebpVideo && _layers.isEmpty) {
-      return await _source.readAsBytes();
+      final data = await _source.readAsBytes();
+      // Encoded again if WhatsApp wouldn't accept it, which fixes most issues
+      if ((await validateSticker(data, animated: true)).isEmpty) return data;
+      if (!context.mounted) throw Exception();
     }
     final overlay = await renderSticker(layers);
     final Uint8List overlayBytes;
@@ -828,7 +832,8 @@ class _EditPageState extends State<EditPage> {
     try {
       await output.delete();
     } catch (_) {}
-    if (data!.lengthInBytes / 1024 > 500) {
+    data = ensureAnimated(data!);
+    if (data.lengthInBytes / 1024 > 500) {
       if (!context.mounted) throw Exception();
       Navigator.of(context).pop();
       showDialog(

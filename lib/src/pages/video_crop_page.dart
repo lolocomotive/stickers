@@ -16,6 +16,7 @@ import 'package:stickers/src/video/common.dart';
 import 'package:stickers/src/video/crop_scale.dart';
 import 'package:stickers/src/video/gif_transcoder.dart';
 import 'package:stickers/src/video/thumbnails.dart';
+import 'package:stickers/src/video/trim_limit.dart';
 import 'package:stickers/src/widgets/crop_aspect_ratio_selector.dart';
 import 'package:stickers/src/widgets/progress_bar_button.dart';
 import 'package:stickers/src/widgets/video_crop_overlay.dart';
@@ -70,6 +71,8 @@ class _VideoCropPageState extends State<VideoCropPage> {
     }
     return _controller?.value.duration ?? Duration.zero;
   }
+
+  double get _maxTrimSpan => maxTrimSpan(_effectiveDuration, _speed);
 
   String _formatSpeed(double speed) {
     return speed == speed.roundToDouble() ? "${speed.toInt()}x" : "${speed}x";
@@ -156,6 +159,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
       }
       setState(() {
         _gifInfo = info;
+        _range = limitTrimRange(_range, _maxTrimSpan);
         _ready = true;
       });
     } catch (e) {
@@ -198,6 +202,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
     }).then((_) {
       if (mounted) {
         setState(() {
+          _range = limitTrimRange(_range, _maxTrimSpan);
           _ready = true;
         });
       }
@@ -375,6 +380,8 @@ class _VideoCropPageState extends State<VideoCropPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 16.0),
                     child: VideoTrimBar(
                       range: _range,
+                      // Must stay reachable within the longest range allowed
+                      minRangeDistance: math.min(0.01, _maxTrimSpan / 10),
                       thumbnails: _thumbnails,
                       thumbnailRotation: _rotationDegrees,
                       showPlayhead: !_isGif && _ready && (_controller?.value.duration.inMilliseconds ?? 0) > 0,
@@ -405,8 +412,10 @@ class _VideoCropPageState extends State<VideoCropPage> {
                         _editing = false;
                       },
                       onChanged: (values) {
+                        // The handle that isn't dragged follows once the range is too long
+                        final limited = limitTrimRange(values, _maxTrimSpan, keepEnd: values.start == _range.start);
                         if (_isGif) {
-                          _range = values;
+                          _range = limited;
                           setState(() {});
                           return;
                         }
@@ -420,7 +429,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
                           seekTarget = _controller!.value.duration * values.start;
                         }
                         _requestSeek(seekTarget);
-                        _range = values;
+                        _range = limited;
                         setState(() {});
                       },
                       onSeek: (positionFraction) {
@@ -504,6 +513,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
                               onPressed: () {
                                 setState(() {
                                   _speed = speed;
+                                  _range = limitTrimRange(_range, _maxTrimSpan);
                                   _controller?.setPlaybackSpeed(_speed);
                                   HapticFeedback.lightImpact();
                                 });

@@ -6,9 +6,14 @@ import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
+import 'package:stickers/src/video/trim_limit.dart';
+import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
 
 /// WhatsApp rejects animated stickers above this size.
-const int _maxStickerBytes = 500 * 1024;
+const int _maxStickerBytes = WhatsappStickerLimits.maxAnimatedStickerKb * 1024;
+
+/// WhatsApp rejects animated stickers with shorter frames.
+const int _minFrameMs = WhatsappStickerLimits.minFrameDuration;
 
 /// Receives the encoded fraction (0 to 1) of the current compression attempt, out of [attempts].
 typedef TranscodeProgress = void Function(int attempt, int attempts, double progress);
@@ -76,7 +81,7 @@ class GifTranscoder {
   /// WhatsApp animated sticker requirements:
   /// - Exact canvas dimension: 512x512
   /// - File size: <= 500 KB
-  /// - Maximum duration: Typically <= 3 seconds recommended
+  /// - Maximum duration: [maxStickerDuration], anything after that is cut off
   /// - Loop: Infinitely looping
   ///
   /// Supports:
@@ -236,7 +241,10 @@ Uint8List _transcodeWebpOverlayWorker(_WebpOverlayParams params, TranscodeProgre
   ];
 
   return _encodeUnderSizeLimit(attempts, webp.frames, (frame, fpsStep) {
-    final composed = img.Image.from(frame, noAnimation: true);
+    // Imported stickers may have another size
+    final composed = frame.width == 512 && frame.height == 512
+        ? img.Image.from(frame, noAnimation: true)
+        : _fitSticker(img.Image.from(frame, noAnimation: true));
     img.compositeImage(composed, overlayImg!);
     final rawDurationMs = frame.frameDuration > 0 ? frame.frameDuration : 100;
     composed.frameDuration = rawDurationMs * fpsStep;
@@ -317,14 +325,7 @@ Uint8List _transcodeWorker(_TranscodeParams params, TranscodeProgress report) {
     if (params.stretch) {
       finalFrame = img.copyResize(cropped, width: 512, height: 512, interpolation: img.Interpolation.linear);
     } else {
-      // Fit within 512x512 with transparent background
-      final double scale = min(512.0 / cropped.width, 512.0 / cropped.height);
-      final int targetW = (cropped.width * scale).round().clamp(1, 512);
-      final int targetH = (cropped.height * scale).round().clamp(1, 512);
-      final resized = img.copyResize(cropped, width: targetW, height: targetH, interpolation: img.Interpolation.linear);
-
-      finalFrame = img.Image(width: 512, height: 512, numChannels: 4);
-      img.compositeImage(finalFrame, resized, dstX: (512 - targetW) ~/ 2, dstY: (512 - targetH) ~/ 2);
+      finalFrame = _fitSticker(cropped);
     }
 
     // 4. Calculate frame duration adjusted by speed and dropped frames
@@ -332,6 +333,16 @@ Uint8List _transcodeWorker(_TranscodeParams params, TranscodeProgress report) {
     finalFrame.frameDuration = (rawDurationMs * fpsStep / params.speed).round().clamp(20, 10000);
     return finalFrame;
   }, report);
+}
+
+/// Scales [image] to fit within 512x512, centered on a transparent background.
+img.Image _fitSticker(img.Image image) {
+  final scale = min(512.0 / image.width, 512.0 / image.height);
+  final width = (image.width * scale).round().clamp(1, 512);
+  final height = (image.height * scale).round().clamp(1, 512);
+  final resized = img.copyResize(image, width: width, height: height, interpolation: img.Interpolation.linear);
+  final result = img.Image(width: 512, height: 512, numChannels: 4);
+  return img.compositeImage(result, resized, dstX: (512 - width) ~/ 2, dstY: (512 - height) ~/ 2);
 }
 
 /// Encodes [frames] as an animated WebP, trying each of [attempts] in order until
@@ -349,11 +360,14 @@ Uint8List _encodeUnderSizeLimit(
     final setting = attempts[attempt];
     final frameCount = (frames.length / setting.fpsStep).ceil();
     final encoded = <_EncodedFrame>[];
+    var remainingMs = maxStickerDuration.inMilliseconds;
     report(attempt, attempts.length, 0);
-    for (int i = 0; i < frames.length; i += setting.fpsStep) {
+    for (int i = 0; i < frames.length && remainingMs >= _minFrameMs; i += setting.fpsStep) {
       final frame = buildFrame(frames[i], setting.fpsStep);
       final bytes = img.encodeWebP(frame, lossless: false, quality: setting.quality, method: 3);
-      encoded.add(_EncodedFrame(frame.width, frame.height, frame.frameDuration, _frameChunks(bytes)));
+      final durationMs = max(_minFrameMs, min(frame.frameDuration, remainingMs));
+      remainingMs -= durationMs;
+      encoded.add(_EncodedFrame(frame.width, frame.height, durationMs, _frameChunks(bytes)));
       report(attempt, attempts.length, encoded.length / frameCount);
     }
 
@@ -389,8 +403,46 @@ List<(String, Uint8List)> _frameChunks(Uint8List webp) {
   return chunks;
 }
 
+/// Repeats the frame of [webp] if it has only one, as happens with videos where
+/// nothing moves. WhatsApp rejects still stickers in animated packs.
+Uint8List ensureAnimated(Uint8List webp) {
+  final info = WebpInfo.parse(webp);
+  if (info.isAnimated) return webp;
+  final chunks = _frameChunks(webp);
+  if (chunks.isNotEmpty) {
+    return _buildAnimatedWebP([_EncodedFrame(info.width, info.height, 1000, chunks)]);
+  }
+
+  // An animation with a single frame, which may not cover the whole image.
+  final data = ByteData.sublistView(webp);
+  final body = BytesBuilder()..add('WEBP'.codeUnits);
+  for (int pos = 12; pos + 8 <= webp.length;) {
+    final size = data.getUint32(pos + 4, Endian.little);
+    final tag = String.fromCharCodes(webp, pos, pos + 4);
+    final content = Uint8List.fromList(Uint8List.sublistView(webp, pos + 8, pos + 8 + size));
+    if (tag == 'ANMF') {
+      final durationMs = (info.totalDuration ~/ 2).clamp(_minFrameMs, maxStickerDuration.inMilliseconds ~/ 2);
+      content.setAll(12, _uint24(durationMs));
+      // Replace the previous frame instead of drawing over it
+      content[15] = 1 | 2;
+      _writeChunk(body, tag, content);
+    }
+    _writeChunk(body, tag, content);
+    pos += 8 + size + (size & 1);
+  }
+  final out = BytesBuilder(copy: false);
+  _writeChunk(out, 'RIFF', body.takeBytes());
+  return out.takeBytes();
+}
+
 /// Assembles [frames] into an infinitely looping animated WebP file.
 Uint8List _buildAnimatedWebP(List<_EncodedFrame> frames) {
+  if (frames.length == 1) {
+    // WhatsApp only considers a sticker animated if it has several frames
+    final frame = frames.single;
+    final half = _EncodedFrame(frame.width, frame.height, max(_minFrameMs, frame.durationMs ~/ 2), frame.chunks);
+    frames = [half, half];
+  }
   final width = frames.map((f) => f.width).reduce(max);
   final height = frames.map((f) => f.height).reduce(max);
   final hasAlpha = frames.any((f) => f.chunks.any((c) => c.$1 == 'ALPH'));

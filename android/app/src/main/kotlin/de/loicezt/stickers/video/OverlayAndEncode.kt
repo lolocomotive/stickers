@@ -44,6 +44,9 @@ class OverlayAndEncode {
     companion object {
         private const val LOG_TAG = "OverlayAndEncode"
         private const val OUTPUT_DIMENSION = 512
+
+        /** WhatsApp rejects animated stickers that last longer. */
+        private const val MAX_DURATION_MS = 10_000
     }
 
     /**
@@ -172,6 +175,7 @@ class OverlayAndEncode {
                     ByteBuffer.allocateDirect(OUTPUT_DIMENSION * OUTPUT_DIMENSION * 4)
 
                 var lastProcessedTimestampUs = -1L
+                var firstTimestampMs = -1
                 val frameIntervalUs = 1_000_000L / targetFrameRate
 
                 while (!isDecoderOutputDone && currentCoroutineContext().isActive) {
@@ -210,6 +214,17 @@ class OverlayAndEncode {
                             }
                         }
 
+                        val timestampMs = (decoderBufferInfo.presentationTimeUs / 1000).toInt()
+                        if (processThisFrame) {
+                            if (firstTimestampMs == -1) firstTimestampMs = timestampMs
+                            // libwebp shows the last frame for the average frame duration
+                            val elapsedMs = timestampMs - firstTimestampMs
+                            if (currentFrame > 0 && elapsedMs + elapsedMs / currentFrame > MAX_DURATION_MS) {
+                                processThisFrame = false
+                                isDecoderOutputDone = true
+                            }
+                        }
+
                         decoder.releaseOutputBuffer(outputBufferIndex, processThisFrame)
 
                         if (processThisFrame) {
@@ -218,8 +233,6 @@ class OverlayAndEncode {
                                 glProcessor.drawFrame(overlayBitmap)
                                 glProcessor.readPixels(pixelBufferForReadback)
 
-                                val timestampMs =
-                                    (decoderBufferInfo.presentationTimeUs / 1000).toInt()
                                 webpEncoder.nativeAddFrame(pixelBufferForReadback, timestampMs)
 
                                 currentFrame++
