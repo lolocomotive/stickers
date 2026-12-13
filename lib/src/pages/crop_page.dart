@@ -254,10 +254,11 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
         widget.pack,
         widget.index,
         _editorController.rotateDegrees,
-        _stretch,
+        stretch: _stretch,
+        lossless: true,
       );
       if (!mounted) return;
-      final output = await saveTemp(cropped);
+      final output = await saveTemp(cropped, "png");
       final Object? result;
       try {
         if (!mounted) return;

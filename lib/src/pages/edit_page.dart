@@ -616,7 +616,7 @@ class _EditPageState extends State<EditPage> {
       if (widget.mediaType == StickerMediaType.picture) {
         final image = await renderSticker(layers, background: _source);
         try {
-          data = await encodeWebp(image, const WebPConfig(quality: 80));
+          data = await encodeStaticSticker(image);
         } finally {
           image.dispose();
         }

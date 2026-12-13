@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:stickers/src/video/common.dart';
+import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
 
 /// Side length of a sticker in pixels.
 const int stickerSize = 512;
@@ -59,6 +60,16 @@ Future<Uint8List> encodeWebp(ui.Image image, WebPConfig config) async {
     'config': config.toMap(),
   });
   return data!;
+}
+
+/// Encodes [image] as a static sticker, lowering the quality until it fits WhatsApp's size limit.
+Future<Uint8List> encodeStaticSticker(ui.Image image) async {
+  late Uint8List data;
+  for (var quality = 80.0; quality >= 20; quality -= 15) {
+    data = await encodeWebp(image, WebPConfig(quality: quality));
+    if (data.lengthInBytes <= WhatsappStickerLimits.maxStaticStickerKb * 1024) break;
+  }
+  return data;
 }
 
 Future<ui.Image> _decode(File file) async {

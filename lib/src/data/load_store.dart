@@ -649,18 +649,22 @@ Future<void> _deleteUnusedFiles(StickerPack pack) async {
   }
 }
 
+/// Crops [rawImageData] to a 512x512 sticker. Set [lossless] when the result is
+/// encoded again afterwards, to not lose quality twice.
 Future<Uint8List> cropSticker(
   Rect cropRect,
   Uint8List rawImageData,
   StickerPack pack,
   int index,
-  double rotation, [
+  double rotation, {
   bool stretch = false,
-]) {
+  bool lossless = false,
+}) {
   return _cropSticker(
     cropRect,
     rotation,
     stretch,
+    lossless,
     (option) => ImageEditor.editImage(image: rawImageData, imageEditorOption: option),
   );
 }
@@ -672,6 +676,7 @@ Future<Uint8List> cropStickerFile(Rect cropRect, String path, double rotation, [
     cropRect,
     rotation,
     stretch,
+    false,
     (option) => ImageEditor.editFileImage(file: File(path), imageEditorOption: option),
   );
 }
@@ -680,6 +685,7 @@ Future<Uint8List> _cropSticker(
   Rect cropRect,
   double rotation,
   bool stretch,
+  bool lossless,
   Future<Uint8List?> Function(ImageEditorOption option) edit,
 ) async {
   // Apply crop then scale then put on 512x512 transparent image in center
@@ -708,21 +714,27 @@ Future<Uint8List> _cropSticker(
   crop.outputFormat = const OutputFormat.png(); // Ensure the format supports transparency
   final intermediate = (await edit(crop))!;
 
-  final option = ImageMergeOption(
-    canvasSize: const Size.square(512),
-    format: const OutputFormat.webp_lossy(50),
-  );
-
-  option.addImage(
-    MergeImageConfig(
-      image: MemoryImageSource(intermediate),
-      position: ImagePosition(
-        Offset((512 - newSize.width) / 2, (512 - newSize.height) / 2),
-        newSize,
+  Future<Uint8List> merge(OutputFormat format) async {
+    final option = ImageMergeOption(canvasSize: const Size.square(512), format: format);
+    option.addImage(
+      MergeImageConfig(
+        image: MemoryImageSource(intermediate),
+        position: ImagePosition(
+          Offset((512 - newSize.width) / 2, (512 - newSize.height) / 2),
+          newSize,
+        ),
       ),
-    ),
-  );
-  return (await ImageMerger.mergeToMemory(option: option))!;
+    );
+    return (await ImageMerger.mergeToMemory(option: option))!;
+  }
+
+  if (lossless) return merge(const OutputFormat.png());
+  late Uint8List data;
+  for (final quality in const [50, 30, 10]) {
+    data = await merge(OutputFormat.webp_lossy(quality));
+    if (data.lengthInBytes <= WhatsappStickerLimits.maxStaticStickerKb * 1024) break;
+  }
+  return data;
 }
 
 /// Adds the sticker [data] to [pack], or replaces the sticker at index
@@ -773,8 +785,8 @@ Future<void> addToPack(StickerPack pack, Uint8List data, {EditorData? editorData
   if (replaced != null) await deleteStickerFiles(replaced);
 }
 
-Future<File> saveTemp(Uint8List data) async {
-  File output = File("$mediaCacheDir/${uid()}.tmp.webp");
+Future<File> saveTemp(Uint8List data, String extension) async {
+  File output = File("$mediaCacheDir/${uid()}.tmp.$extension");
   await output.writeAsBytes(data);
   return output;
 }
