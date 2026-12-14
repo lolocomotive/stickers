@@ -11,6 +11,7 @@ import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/default_page.dart';
+import 'package:stickers/src/sound/sound_service.dart';
 import 'package:stickers/src/util.dart';
 import 'package:stickers/src/video/common.dart';
 import 'package:stickers/src/video/crop_scale.dart';
@@ -92,6 +93,11 @@ class _VideoCropPageState extends State<VideoCropPage> {
   final CropAndScaleService service = CropAndScaleService();
   bool _editing = false;
   bool _canSeek = true;
+
+  /// Whether the video has a sound that can be added to the sticker.
+  bool _hasSound = false;
+
+  bool get _keepsSound => _hasSound && settings.keepVideoSound.value;
 
   @override
   void initState() {
@@ -209,6 +215,40 @@ class _VideoCropPageState extends State<VideoCropPage> {
     });
     _controller!.addListener(_videoListener);
     _controller!.setVolume(0);
+    if (!widget.returnResult && widget.index != trayIndex) _findSound();
+  }
+
+  Future<void> _findSound() async {
+    final duration = await SoundService.duration(widget.imagePath);
+    if (!mounted || duration == null) return;
+    setState(() => _hasSound = true);
+    _controller!.setVolume(_keepsSound ? 1 : 0);
+  }
+
+  void _toggleSound() {
+    setState(() => settings.keepVideoSound.value = !_keepsSound);
+    _controller!.setVolume(_keepsSound ? 1 : 0);
+  }
+
+  /// Creates the sound of the sticker, or returns null if there is none in the selected range.
+  Future<String?> _encodeSound() async {
+    final duration = _controller!.value.duration;
+    try {
+      return await SoundService.encode(
+        widget.imagePath,
+        start: duration * _range.start,
+        end: duration * _range.end,
+        speed: _speed,
+      );
+    } on PlatformException catch (e) {
+      debugPrint("Couldn't keep the sound of the video: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context)!.couldntLoadSound)),
+        );
+      }
+      return null;
+    }
   }
 
   void _videoListener() {
@@ -284,6 +324,14 @@ class _VideoCropPageState extends State<VideoCropPage> {
       appBar: AppBar(
         title: Text(_isGif ? AppLocalizations.of(context)!.cropGif : AppLocalizations.of(context)!.trimVideo),
         actions: [
+          if (_hasSound)
+            IconButton(
+              tooltip: AppLocalizations.of(context)!.keepVideoSound,
+              isSelected: _keepsSound,
+              selectedIcon: const Icon(Icons.volume_up),
+              icon: const Icon(Icons.volume_off),
+              onPressed: _exporting ? null : _toggleSound,
+            ),
           IconButton(
             tooltip: AppLocalizations.of(context)!.rotateLeft,
             icon: const Icon(Icons.rotate_left),
@@ -573,6 +621,8 @@ class _VideoCropPageState extends State<VideoCropPage> {
     String? output;
     try {
       _controller?.pause();
+      // Meanwhile, as it's much faster than the video.
+      final sound = _keepsSound ? _encodeSound() : Future<String?>.value();
 
       if (_isGif) {
         final webpBytes = await GifTranscoder.transcodeToWebP(
@@ -621,6 +671,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
         }
       }
 
+      final soundPath = await sound;
       if (!mounted) return;
       final result = await Navigator.of(context).pushNamed(
         "/edit",
@@ -630,6 +681,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
           mediaPath: output,
           type: StickerMediaType.video,
           returnResult: widget.returnResult,
+          sound: soundPath,
         ),
       );
       if (widget.returnResult && mounted && result != null) {

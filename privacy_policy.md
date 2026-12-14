@@ -4,6 +4,10 @@ This application is designed with your privacy as a priority. For its core funct
 
 By default, the app operates completely offline. Data is only transmitted to third-party services if you choose to use specific, optional features as described below.
 
+### Microphone (Optional Feature)
+
+You can record sounds for your stickers. The app only asks for access to the microphone when you choose to record, and only records until you stop. Recordings are stored locally on your device and are not transmitted to us or any third party by this application.
+
 ## Third-Party Services
 
 Our Service may offer optional features that utilize third-party services, which may collect information used to identify you. You can use the core functionality of our app without ever using these services.

@@ -21,6 +21,7 @@ import 'package:stickers/src/pages/default_page.dart';
 import 'package:stickers/src/pages/multi_crop_page.dart';
 import 'package:stickers/src/util.dart';
 import 'package:stickers/src/widgets/drag_select.dart';
+import 'package:stickers/src/widgets/sticker_sound.dart';
 import 'package:stickers/src/widgets/sticker_thumbnail.dart';
 
 class StickerPackPage extends StatefulWidget {
@@ -324,6 +325,15 @@ class StickerPackPageState extends State<StickerPackPage> {
                               StickerThumbnail(
                                 file: File(sticker.source),
                               ),
+                              if (sticker.sound != null && !_isReorderMode)
+                                Positioned(
+                                  right: 0,
+                                  bottom: 0,
+                                  child: IgnorePointer(
+                                    ignoring: _isSelectionMode,
+                                    child: StickerSoundBadge(sticker.sound!),
+                                  ),
+                                ),
                               if (_isReorderMode) ...[
                                 Positioned(
                                   top: 6,

@@ -14,6 +14,7 @@ Or download from the latest [GitHub Release](https://github.com/lolocomotive/sti
     - Add texts with different sizes, fonts and colors
     - Draw with different colors and brush sizes, with undo/redo support
     - Every element has its own layer unde the hood, so you can draw above and below texts
+- Stickers with sounds: record one, or use a part of an audio or video file
 - Import/Export
     - Export to `.zip` to share or backup your packs
     - Import from various formats (own `.zip` format, `.wastickers`, `.stickify`, shouldn't be too

@@ -288,7 +288,22 @@
     }
   },
   "whatsappRejectedPackUnknown": "WhatsApp refused the pack without saying why. The app checked the pack and found no problem.\n\nUpdate WhatsApp and try again. If it still fails, try with fewer stickers to find the one causing it, and report the issue on GitHub.",
+  "addSound": "Add sound",
+  "removeSound": "Remove sound",
+  "playSound": "Play sound",
+  "stopSound": "Stop sound",
+  "recordSound": "Record",
+  "stopRecording": "Stop recording",
+  "trimSound": "Trim sound",
+  "keepVideoSound": "Keep the sound of the video",
+  "couldntLoadSound": "Couldn't load sound",
+  "noSoundInFile": "This file has no sound, or its format isn't supported.",
+  "microphoneDenied": "To record sounds, allow this app to use the microphone in the system settings.",
+  "soundNeedsUpdate": "Your version of WhatsApp doesn't play the sounds of stickers yet. Update it to hear them.",
   "issueSound": "The sound is damaged, missing or longer than 10 seconds. Open the sticker, remove the sound and add it again.",
+  "sounds": "Sounds",
+  "pauseSound": "Pause",
+  "recordingCountdown": "Countdown",
   "animateStickers": "Animate stickers in packs",
   "animateStickersDescription": "If off, animated stickers only play when you open them. Useful for slower phones."
 }

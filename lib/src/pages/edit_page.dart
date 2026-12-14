@@ -22,10 +22,13 @@ import 'package:stickers/src/fonts_api/fonts_registry.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/default_page.dart';
+import 'package:stickers/src/sound/sticker_playback.dart';
 import 'package:stickers/src/video/common.dart';
 import 'package:stickers/src/video/gif_transcoder.dart';
 import 'package:stickers/src/video/overlay_encode.dart';
 import 'package:stickers/src/widgets/draw_layer.dart';
+import 'package:stickers/src/widgets/sound_panel.dart';
+import 'package:stickers/src/widgets/sticker_view.dart';
 import 'package:stickers/src/widgets/text_layer.dart';
 import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
 import 'package:vector_math/vector_math_64.dart' hide Colors;
@@ -41,7 +44,19 @@ class EditPage extends StatefulWidget {
   final String? editorData;
   final bool returnResult;
 
-  const EditPage(this.pack, this.index, this.mediaType, {super.key, this.mediaPath, this.editorData, this.returnResult = false});
+  /// The sound of a new sticker. Existing ones keep theirs.
+  final String? sound;
+
+  const EditPage(
+    this.pack,
+    this.index,
+    this.mediaType, {
+    super.key,
+    this.mediaPath,
+    this.editorData,
+    this.returnResult = false,
+    this.sound,
+  });
 
   static const routeName = "/edit";
 
@@ -69,8 +84,17 @@ class _EditPageState extends State<EditPage> {
   double? _exportProgress;
   bool _isWebpVideo = false;
 
+  final _playback = StickerPlayback();
+
+  /// Keeps the state of the panel, like a recording, when the screen is rotated.
+  final _soundPanelKey = GlobalKey();
+  late String? _sound = _editsExistingSticker ? widget.pack.stickers[widget.index].sound : widget.sound;
+
   /// The sticker is 512x512 as opposed to the canvas, which is why we need a scale factor
   double scaleFactor = 0;
+
+  /// The layers when the editor was opened, as they are saved.
+  String? _initialLayers;
   final List<EditorLayer> _layers = [];
 
   Iterable<EditorText> get _texts => _layers.whereType<TextLayer>().map((layer) => layer.text);
@@ -80,6 +104,7 @@ class _EditPageState extends State<EditPage> {
   @override
   void initState() {
     super.initState();
+    _playback.isRecording.addListener(() => setState(() {}));
     final data = widget.editorData == null ? null : _loadEditorData(widget.editorData!);
     if (data != null) {
       _source = File(data.background);
@@ -103,10 +128,18 @@ class _EditPageState extends State<EditPage> {
       controller.setVolume(0);
       controller.initialize().then((_) {
         if (!mounted) return;
-        controller.play();
+        _playback.video = controller;
+        _loadSound();
         setState(() {});
       });
+    } else {
+      _loadSound();
     }
+  }
+
+  /// Plays the sound of a new sticker once, so that the user knows that there is one.
+  void _loadSound() {
+    if (_isInPack) _playback.setSound(_sound, play: !_editsExistingSticker);
   }
 
   /// Returns null when the saved data can't be used.
@@ -139,8 +172,20 @@ class _EditPageState extends State<EditPage> {
   /// Whether this edits a sticker already in the pack, which can be replaced.
   bool get _editsExistingSticker => !widget.returnResult && widget.index < widget.pack.stickers.length;
 
+  /// Whether the sticker can't be changed now, because it's being exported or its sound is being recorded.
+  bool get _isBusy => _exporting || _playback.isRecording.value;
+
+  /// Tray icons have no sound, and neither do the stickers imported together.
+  bool get _isInPack => !widget.returnResult && widget.index != trayIndex;
+
+  Future<void> _setSound(String? path) async {
+    setState(() => _sound = path);
+    _playback.setSound(path, play: true);
+  }
+
   @override
   void dispose() {
+    _playback.dispose();
     _controller?.dispose();
     super.dispose();
   }
@@ -255,11 +300,15 @@ class _EditPageState extends State<EditPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     FilledButton.tonalIcon(
-                      onPressed: () {
-                        setState(() {
-                          _drawing = true;
-                        });
-                      },
+                      onPressed: _isBusy
+                          ? null
+                          : () {
+                              // Its controls are hidden meanwhile.
+                              _playback.stop();
+                              setState(() {
+                                _drawing = true;
+                              });
+                            },
                       label: Text(AppLocalizations.of(context)!.draw),
                       icon: Icon(Icons.draw),
                     ),
@@ -295,7 +344,7 @@ class _EditPageState extends State<EditPage> {
                 children: [
                   Expanded(
                     child: FilledButton.tonalIcon(
-                      onPressed: _addText,
+                      onPressed: _isBusy ? null : _addText,
                       label: Text(AppLocalizations.of(context)!.addText),
                       icon: Icon(Icons.format_size),
                     ),
@@ -316,6 +365,7 @@ class _EditPageState extends State<EditPage> {
                   // We have to do this after loading from json
                   // We cannot do this in initState because scaleFactor cannot be defined there.
                   denormalizeTexts();
+                  _initialLayers = jsonEncode(_normalizedLayers);
                 } else {
                   // The canvas was resized, e.g. on rotation; texts are in canvas coordinates.
                   _scaleTexts(newScaleFactor / scaleFactor);
@@ -361,7 +411,9 @@ class _EditPageState extends State<EditPage> {
                               onMatrixUpdate: (_, translationDeltaMatrix, scaleDeltaMatrix, rotationDeltaMatrix) =>
                                   onMatrixUpdate(translationDeltaMatrix, scaleDeltaMatrix, rotationDeltaMatrix),
                               child: Stack(children: [
-                                if (widget.mediaType == StickerMediaType.picture || _isWebpVideo)
+                                if (_isWebpVideo)
+                                  StickerView(path: _source.path, playback: _playback)
+                                else if (widget.mediaType == StickerMediaType.picture)
                                   Image.file(_source)
                                 else if (_controller != null && _controller!.value.isInitialized)
                                   Center(
@@ -391,6 +443,35 @@ class _EditPageState extends State<EditPage> {
                 ),
               );
             });
+
+            // Outside of the canvas, which is what the color picker sees.
+            final preview = Stack(
+              children: [
+                imageDisplay,
+                Positioned.fill(
+                  child: ClipRRect(borderRadius: BorderRadius.circular(24), child: StickerCountdown(_playback)),
+                ),
+              ],
+            );
+
+            // Hidden while drawing, so that everything fits on the screen, which would scroll otherwise.
+            final soundPanel = AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: _curve,
+              alignment: Alignment.topCenter,
+              child: !_isInPack || _drawing
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: EdgeInsets.only(top: isHorizontal ? 0 : 12, bottom: isHorizontal ? 12 : 0),
+                      child: SoundPanel(
+                        key: _soundPanelKey,
+                        playback: _playback,
+                        sound: _sound,
+                        onChanged: _setSound,
+                        isEnabled: !_exporting,
+                      ),
+                    ),
+            );
 
             final undoButtons = AnimatedCrossFade(
               sizeCurve: _curve,
@@ -448,7 +529,7 @@ class _EditPageState extends State<EditPage> {
               children: [
                 if (_editsExistingSticker)
                   FilledButton.tonal(
-                    onPressed: _exporting
+                    onPressed: _isBusy
                         ? null
                         : () async {
                             await addSticker(context, replace: true);
@@ -462,7 +543,7 @@ class _EditPageState extends State<EditPage> {
                 Expanded(
                   child: FilledButton.icon(
                     icon: Icon(Icons.done),
-                    onPressed: _exporting
+                    onPressed: _isBusy
                         ? null
                         : () async {
                             await addSticker(context);
@@ -484,7 +565,7 @@ class _EditPageState extends State<EditPage> {
                       children: [
                         ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: halfWidth),
-                          child: imageDisplay,
+                          child: preview,
                         ),
                         SizedBox(
                           width: 12,
@@ -501,6 +582,7 @@ class _EditPageState extends State<EditPage> {
                                   colorButtons,
                                   undoButtons,
                                   if (_drawing) SizedBox(height: 12),
+                                  soundPanel,
                                   doneButton,
                                 ],
                               ),
@@ -525,8 +607,9 @@ class _EditPageState extends State<EditPage> {
                       children: [
                         editButtons,
                         colorButtons,
-                        imageDisplay,
+                        preview,
                         undoButtons,
+                        soundPanel,
                         SizedBox(height: 12),
                         doneButton,
                       ],
@@ -605,10 +688,20 @@ class _EditPageState extends State<EditPage> {
   }
 
   Future<void> addSticker(BuildContext context, {bool replace = false}) async {
+    _playback.stop();
     setState(() {
       _exporting = true;
     });
     try {
+      if (replace && jsonEncode(_normalizedLayers) == _initialLayers) {
+        // Encoding the same image again would take time and make it worse.
+        final sticker = widget.pack.stickers[widget.index];
+        if (_sound != sticker.sound) await setStickerSound(widget.pack, sticker, _sound);
+        if (!context.mounted) return;
+        Navigator.of(context).pop();
+        Navigator.of(context).pop();
+        return;
+      }
       // Make sure the canvas shows the current state before capturing it.
       await WidgetsBinding.instance.endOfFrame;
       final layers = _layersKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
@@ -627,7 +720,7 @@ class _EditPageState extends State<EditPage> {
       }
       final editorData = EditorData(
         background: _source.path,
-        layers: _layers.map((layer) => layer is TextLayer ? TextLayer(_normalized(layer.text), rbKey: _rbKey) : layer).toList(),
+        layers: _normalizedLayers,
       );
       if (widget.returnResult) {
         if (!context.mounted) return;
@@ -637,7 +730,13 @@ class _EditPageState extends State<EditPage> {
       if (widget.index == trayIndex) {
         await widget.pack.setTrayData(data);
       } else {
-        await addToPack(widget.pack, data, editorData: editorData, replace: replace ? widget.index : null);
+        await addToPack(
+          widget.pack,
+          data,
+          editorData: editorData,
+          replace: replace ? widget.index : null,
+          sound: _sound,
+        );
       }
       if (!context.mounted) return;
       Navigator.of(context).pop();
@@ -664,6 +763,12 @@ class _EditPageState extends State<EditPage> {
     }
     return;
   }
+
+  /// The layers in the coordinates they are saved in.
+  List<EditorLayer> get _normalizedLayers => [
+    for (final layer in _layers)
+      layer is TextLayer ? TextLayer(_normalized(layer.text), rbKey: _rbKey) : layer,
+  ];
 
   void _scaleTexts(double ratio) {
     for (EditorText text in _texts) {

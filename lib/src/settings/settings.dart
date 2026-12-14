@@ -52,8 +52,17 @@ class Settings {
   /// Where videos for animated stickers are picked from.
   late final videoInputMethod = _enum("videoInputMethod", VideoInputMethod.values, VideoInputMethod.ask);
 
+  /// Whether stickers made from videos get their sound.
+  late final keepVideoSound = _bool("keepVideoSound", false);
+
   /// Whether animated stickers play in packs and lists of them, and not just when they are opened.
   late final animateStickers = _bool("animateStickers", true);
+
+  /// The seconds before a recording starts. Zero to start right away.
+  late final recordingCountdown = _int("recordingCountdown", 3);
+
+  /// How many milliseconds later than expected sounds are recorded. It's compensated for animated stickers.
+  late final recordingLatency = _int("recordingLatency", 0);
 
   static const supportedLocales = ["en", "fr", "de", "ru", "pt"];
 
@@ -62,6 +71,9 @@ class Settings {
 
   Setting<bool> _bool(String key, bool fallback) =>
       Setting(_prefs.getBool(key) ?? fallback, (v) => _prefs.setBool(key, v));
+
+  Setting<int> _int(String key, int fallback) =>
+      Setting(_prefs.getInt(key) ?? fallback, (v) => _prefs.setInt(key, v));
 
   Setting<String> _string(String key, String fallback) =>
       Setting(_prefs.getString(key) ?? fallback, (v) => _prefs.setString(key, v));

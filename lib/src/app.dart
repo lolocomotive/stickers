@@ -153,6 +153,7 @@ class StickersAppState extends State<StickersApp> {
                       editorData: args.editorData,
                       mediaPath: args.mediaPath,
                       returnResult: args.returnResult,
+                      sound: args.sound,
                     );
                   case StickerPackPage.routeName:
                     return StickerPackPage(routeSettings.arguments as StickerPack, () {

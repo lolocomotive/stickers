@@ -306,6 +306,9 @@ class EditArguments {
   String? editorData;
   bool returnResult;
 
+  /// The sound of a new sticker.
+  String? sound;
+
   EditArguments({
     required this.pack,
     required this.index,
@@ -313,5 +316,6 @@ class EditArguments {
     this.editorData,
     this.type = StickerMediaType.picture,
     this.returnResult = false,
+    this.sound,
   });
 }

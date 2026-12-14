@@ -4,7 +4,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:stickers/src/sound/sound_service.dart';
 import 'package:stickers/src/widgets/back_gesture_exclusion.dart';
+import 'package:stickers/src/widgets/waveform.dart';
 
 /// A custom video trim bar widget that solves the alignment mismatch between
 /// range trim handles and the playback progress head.
@@ -15,6 +17,7 @@ import 'package:stickers/src/widgets/back_gesture_exclusion.dart';
 /// - Selected region framed with an accent border.
 /// - Optional frame thumbnails filling the track, laid out along the timeline. Each one
 ///   fades in when it first appears, so they can be supplied progressively.
+/// - Optional waveform, for sounds.
 /// - Playhead indicator that precisely tracks playback position within [0.0, 1.0],
 ///   aligning perfectly with the handles at the edges.
 /// - Can drag start handle, end handle, the middle region (to shift the whole trim window),
@@ -34,6 +37,7 @@ class VideoTrimBar extends StatefulWidget {
     this.showPlayhead = true,
     this.thumbnails,
     this.thumbnailRotation = 0,
+    this.waveform,
   });
 
   static const double defaultHeight = 44.0;
@@ -76,9 +80,14 @@ class VideoTrimBar extends StatefulWidget {
   /// Rotation in degrees (multiple of 90) applied to each thumbnail.
   final int thumbnailRotation;
 
+  /// The waveform to draw across the track, from the level `start` to `end`.
+  final TrimBarWaveform? waveform;
+
   @override
   State<VideoTrimBar> createState() => _VideoTrimBarState();
 }
+
+typedef TrimBarWaveform = ({SoundWaveform waveform, double start, double end});
 
 enum _DragTarget {
   none,
@@ -282,6 +291,8 @@ class _VideoTrimBarState extends State<VideoTrimBar> with SingleTickerProviderSt
                 thumbnails: widget.thumbnails,
                 thumbnailOpacities: _thumbnailOpacities(),
                 thumbnailRotation: widget.thumbnailRotation,
+                waveform: widget.waveform,
+                waveformColor: colorScheme.onSurfaceVariant,
                 primaryColor: colorScheme.primary,
                 onPrimaryColor: colorScheme.onPrimary,
                 trackColor: colorScheme.surfaceContainerHighest,
@@ -326,6 +337,8 @@ class _TrimBarPainter extends CustomPainter {
     required this.thumbnails,
     required this.thumbnailOpacities,
     required this.thumbnailRotation,
+    required this.waveform,
+    required this.waveformColor,
     required this.primaryColor,
     required this.onPrimaryColor,
     required this.trackColor,
@@ -340,6 +353,8 @@ class _TrimBarPainter extends CustomPainter {
   final List<ui.Image?>? thumbnails;
   final List<double> thumbnailOpacities;
   final int thumbnailRotation;
+  final TrimBarWaveform? waveform;
+  final Color waveformColor;
   final Color primaryColor;
   final Color onPrimaryColor;
   final Color trackColor;
@@ -390,6 +405,21 @@ class _TrimBarPainter extends CustomPainter {
           Rect.fromLTWH(handleWidth + i * cellWidth, 0, cellWidth, size.height),
         );
       }
+    }
+
+    if (waveform case final waveform?) {
+      final track = Rect.fromLTWH(handleWidth, 0, trackWidth, size.height);
+      canvas.save();
+      canvas.clipRect(track);
+      paintWaveform(
+        canvas,
+        Rect.fromLTRB(track.left, 10, track.right, size.height - 10),
+        waveform.waveform,
+        start: waveform.start,
+        end: waveform.end,
+        color: waveformColor,
+      );
+      canvas.restore();
     }
 
     if (startHandleLeft > 0) {
@@ -564,6 +594,8 @@ class _TrimBarPainter extends CustomPainter {
         oldDelegate.thumbnails != thumbnails ||
         !listEquals(oldDelegate.thumbnailOpacities, thumbnailOpacities) ||
         oldDelegate.thumbnailRotation != thumbnailRotation ||
+        oldDelegate.waveform != waveform ||
+        oldDelegate.waveformColor != waveformColor ||
         oldDelegate.primaryColor != primaryColor ||
         oldDelegate.onPrimaryColor != onPrimaryColor ||
         oldDelegate.trackColor != trackColor ||

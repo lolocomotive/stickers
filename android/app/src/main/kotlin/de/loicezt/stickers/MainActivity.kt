@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Process
 import androidx.annotation.NonNull
 import androidx.annotation.RequiresApi
+import de.loicezt.stickers.audio.SoundChannels
 import de.loicezt.stickers.video.CropAndScale
 import de.loicezt.stickers.video.LibWebP
 import de.loicezt.stickers.video.OverlayAndEncode
@@ -39,6 +40,7 @@ class MainActivity : FlutterActivity() {
 
     private lateinit var cropAndScale: CropAndScale
     private lateinit var overlayAndEncode: OverlayAndEncode
+    private var sound: SoundChannels? = null
     private val scope = CoroutineScope(
         Dispatchers.Main + SupervisorJob()
     )
@@ -94,6 +96,7 @@ class MainActivity : FlutterActivity() {
 
         cropAndScale = CropAndScale()
         overlayAndEncode = OverlayAndEncode()
+        sound = SoundChannels(this, flutterEngine.dartExecutor.binaryMessenger, scope)
 
         // 1. Setup the MethodChannel to receive commands from Flutter
         MethodChannel(
@@ -322,6 +325,16 @@ class MainActivity : FlutterActivity() {
                 }
             }
         )
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        sound?.onActivityResult(requestCode, data)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        sound?.onRequestPermissionsResult(requestCode, grantResults)
     }
 
     /** Returns whether [target] was created, which isn't the case if [source] isn't animated. */

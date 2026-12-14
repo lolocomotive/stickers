@@ -32,6 +32,7 @@ class SettingsPage extends StatelessWidget {
         settings.defaultAspectRatio,
         settings.videoInputMethod,
         settings.animateStickers,
+        settings.recordingCountdown,
         settings.quickMode,
         settings.defaultTitle,
         settings.defaultAuthor,
@@ -172,6 +173,16 @@ class SettingsPage extends StatelessWidget {
               VideoInputMethod.ask: AppLocalizations.of(context)!.askEveryTime,
               VideoInputMethod.gallery: AppLocalizations.of(context)!.gallery,
               VideoInputMethod.filePicker: AppLocalizations.of(context)!.filePicker,
+            },
+          ),
+          _SectionHeader(AppLocalizations.of(context)!.sounds),
+          _DropdownTile(
+            icon: Icons.hourglass_top,
+            title: AppLocalizations.of(context)!.recordingCountdown,
+            setting: settings.recordingCountdown,
+            items: {
+              0: AppLocalizations.of(context)!.off,
+              for (final seconds in [1, 2, 3, 5]) seconds: "$seconds s",
             },
           ),
           const Padding(
