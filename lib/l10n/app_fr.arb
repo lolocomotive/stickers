@@ -206,7 +206,13 @@
   "issueSound": "Le son est endommagé, manquant ou dure plus de 10 secondes. Ouvrez le sticker, retirez le son et ajoutez-le à nouveau.",
   "sounds": "Sons",
   "pauseSound": "Pause",
+  "recordingLatency": "Compensation de latence",
+  "recordingLatencyDescription": "Augmentez-la si les sons enregistrés sont en retard. Diminuez-la s'ils sont en avance.",
   "recordingCountdown": "Compte à rebours",
   "animateStickers": "Animer les stickers dans les packs",
-  "animateStickersDescription": "Si désactivé, les stickers animés ne sont joués que lorsqu'ils sont ouverts. Utile sur les téléphones plus lents."
+  "animateStickersDescription": "Si désactivé, les stickers animés ne sont joués que lorsqu'ils sont ouverts. Utile sur les téléphones plus lents.",
+  "measureLatency": "Mesurer automatiquement",
+  "measuringLatency": "Écoute en cours…",
+  "latencyNotMeasured": "Le son de test n'a pas été entendu. Augmentez le volume, déconnectez les écouteurs et réessayez dans un endroit calme.",
+  "measureLatencyWarning": "N'utilisez pas d'écouteurs. Le microphone doit entendre un court son du haut-parleur."
 }

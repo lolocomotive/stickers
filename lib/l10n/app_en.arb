@@ -299,7 +299,13 @@
   "issueSound": "The sound is damaged, missing or longer than 10 seconds. Open the sticker, remove the sound and add it again.",
   "sounds": "Sounds",
   "pauseSound": "Pause",
+  "recordingLatency": "Latency compensation",
+  "recordingLatencyDescription": "If recorded sounds play too late, increase it. If they play too early, decrease it.",
   "recordingCountdown": "Countdown",
   "animateStickers": "Animate stickers in packs",
-  "animateStickersDescription": "If off, animated stickers only play when you open them. Useful for slower phones."
+  "animateStickersDescription": "If off, animated stickers only play when you open them. Useful for slower phones.",
+  "measureLatency": "Measure automatically",
+  "measuringLatency": "Listening…",
+  "latencyNotMeasured": "Couldn't hear the test sound. Turn up the volume, disconnect headphones and try again in a quiet place.",
+  "measureLatencyWarning": "Don't use headphones. The microphone has to hear a short sound from the speaker."
 }

@@ -6,6 +6,7 @@ import 'package:restart_app/restart_app.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/dialogs/accent_color_dialog.dart';
 import 'package:stickers/src/dialogs/edit_quickmode_defaults_dialog.dart';
+import 'package:stickers/src/dialogs/recording_latency_dialog.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/widgets/crop_aspect_ratio_selector.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -33,6 +34,7 @@ class SettingsPage extends StatelessWidget {
         settings.videoInputMethod,
         settings.animateStickers,
         settings.recordingCountdown,
+        settings.recordingLatency,
         settings.quickMode,
         settings.defaultTitle,
         settings.defaultAuthor,
@@ -184,6 +186,15 @@ class SettingsPage extends StatelessWidget {
               0: AppLocalizations.of(context)!.off,
               for (final seconds in [1, 2, 3, 5]) seconds: "$seconds s",
             },
+          ),
+          ListTile(
+            leading: const Icon(Icons.timer_outlined),
+            title: Text(AppLocalizations.of(context)!.recordingLatency),
+            trailing: Text(
+              "${settings.recordingLatency.value} ms",
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            onTap: () => showDialog(context: context, builder: (_) => const RecordingLatencyDialog()),
           ),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 24, vertical: 4),

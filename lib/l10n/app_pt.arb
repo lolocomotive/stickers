@@ -206,7 +206,13 @@
   "issueSound": "O som está danificado, ausente ou tem mais de 10 segundos. Abra a figurinha, remova o som e adicione-o novamente.",
   "sounds": "Sons",
   "pauseSound": "Pausar",
+  "recordingLatency": "Compensação de latência",
+  "recordingLatencyDescription": "Aumente se os sons gravados estiverem atrasados. Diminua se estiverem adiantados.",
   "recordingCountdown": "Contagem regressiva",
   "animateStickers": "Animar figurinhas nos pacotes",
-  "animateStickersDescription": "Se desativado, as figurinhas animadas só são reproduzidas ao abri-las. Útil para celulares mais lentos."
+  "animateStickersDescription": "Se desativado, as figurinhas animadas só são reproduzidas ao abri-las. Útil para celulares mais lentos.",
+  "measureLatency": "Medir automaticamente",
+  "measuringLatency": "Ouvindo…",
+  "latencyNotMeasured": "Não foi possível ouvir o som de teste. Aumente o volume, desconecte os fones e tente novamente em um lugar silencioso.",
+  "measureLatencyWarning": "Não use fones de ouvido. O microfone precisa ouvir um som curto do alto-falante."
 }

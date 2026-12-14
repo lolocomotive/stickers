@@ -206,7 +206,13 @@
   "issueSound": "Der Ton ist beschädigt, fehlt oder ist länger als 10 Sekunden. Öffne den Sticker, entferne den Ton und füge ihn erneut hinzu.",
   "sounds": "Töne",
   "pauseSound": "Pause",
+  "recordingLatency": "Latenzausgleich",
+  "recordingLatencyDescription": "Erhöhe ihn, wenn aufgenommene Töne zu spät abgespielt werden. Verringere ihn, wenn sie zu früh sind.",
   "recordingCountdown": "Countdown",
   "animateStickers": "Sticker in Paketen animieren",
-  "animateStickersDescription": "Wenn aus, werden animierte Sticker nur beim Öffnen abgespielt. Hilfreich für langsamere Handys."
+  "animateStickersDescription": "Wenn aus, werden animierte Sticker nur beim Öffnen abgespielt. Hilfreich für langsamere Handys.",
+  "measureLatency": "Automatisch messen",
+  "measuringLatency": "Hört zu…",
+  "latencyNotMeasured": "Der Testton war nicht zu hören. Erhöhe die Lautstärke, trenne Kopfhörer und versuche es an einem ruhigen Ort erneut.",
+  "measureLatencyWarning": "Keine Kopfhörer verwenden. Das Mikrofon muss einen kurzen Ton aus dem Lautsprecher hören."
 }
