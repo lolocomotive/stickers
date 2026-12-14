@@ -1,6 +1,7 @@
 package de.loicezt.stickers
 
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
@@ -100,6 +101,18 @@ class MainActivity : FlutterActivity() {
             METHOD_CHANNEL_NAME
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "excludeBackGesture" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val area = call.arguments as List<*>?
+                        window.decorView.systemGestureExclusionRects = listOfNotNull(
+                            area?.map { (it as Number).toInt() }?.let { (left, top, right, bottom) ->
+                                Rect(left, top, right, bottom)
+                            }
+                        )
+                    }
+                    result.success(null)
+                }
+
                 "startTrim" -> {
                     val args = call.arguments as Map<*, *>
                     val inputFile = File(args["inputFile"] as String)

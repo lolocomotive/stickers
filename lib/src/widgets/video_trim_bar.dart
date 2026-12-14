@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:stickers/src/widgets/back_gesture_exclusion.dart';
 
 /// A custom video trim bar widget that solves the alignment mismatch between
 /// range trim handles and the playback progress head.
@@ -157,7 +158,7 @@ class _VideoTrimBarState extends State<VideoTrimBar> with SingleTickerProviderSt
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return SizedBox(
+    final bar = SizedBox(
       height: widget.height,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -292,6 +293,8 @@ class _VideoTrimBarState extends State<VideoTrimBar> with SingleTickerProviderSt
         },
       ),
     );
+    // The handles may be at the edges of the screen.
+    return BackGestureExclusion(child: bar);
   }
 
   void _updateHandlePosition(double frac) {
