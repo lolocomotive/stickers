@@ -175,6 +175,7 @@ class SettingsPage extends StatelessWidget {
               VideoInputMethod.ask: AppLocalizations.of(context)!.askEveryTime,
               VideoInputMethod.gallery: AppLocalizations.of(context)!.gallery,
               VideoInputMethod.filePicker: AppLocalizations.of(context)!.filePicker,
+              VideoInputMethod.keyboard: AppLocalizations.of(context)!.keyboardGif,
             },
           ),
           _SectionHeader(AppLocalizations.of(context)!.sounds),

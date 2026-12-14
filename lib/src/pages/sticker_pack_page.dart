@@ -11,6 +11,7 @@ import 'package:stickers/src/settings/settings.dart';
 import 'package:stickers/src/video/gif_transcoder.dart';
 import 'package:stickers/src/dialogs/delete_confirm_dialog.dart';
 import 'package:stickers/src/dialogs/edit_pack_dialog.dart';
+import 'package:stickers/src/dialogs/keyboard_gif_sheet.dart';
 import 'package:stickers/src/dialogs/sticker_dialog.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/dialogs/export_pack_dialog.dart';
@@ -550,6 +551,12 @@ class StickerPackPageState extends State<StickerPackPage> {
                 subtitle: Text(AppLocalizations.of(context)!.videoFileSubtitle),
                 onTap: () => Navigator.of(context).pop(VideoInputMethod.filePicker),
               ),
+              ListTile(
+                leading: const Icon(Icons.keyboard),
+                title: Text(AppLocalizations.of(context)!.keyboardGif),
+                subtitle: Text(AppLocalizations.of(context)!.keyboardGifSubtitle),
+                onTap: () => Navigator.of(context).pop(VideoInputMethod.keyboard),
+              ),
               const SizedBox(height: 16),
             ],
           ),
@@ -580,6 +587,11 @@ class StickerPackPageState extends State<StickerPackPage> {
           if (video == null) return;
           selectedPath = video.path;
           isValid = isSupportedVideo(selectedPath) || GifTranscoder.isGifFile(selectedPath);
+        } else if (method == VideoInputMethod.keyboard) {
+          final gif = await pickKeyboardGif(context);
+          if (gif == null) return;
+          selectedPath = gif;
+          isValid = GifTranscoder.isGifFile(selectedPath);
         } else {
           final file = await FilePicker.pickFile(
             type: FileType.custom,

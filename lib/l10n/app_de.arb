@@ -214,5 +214,9 @@
   "measureLatency": "Automatisch messen",
   "measuringLatency": "Hört zu…",
   "latencyNotMeasured": "Der Testton war nicht zu hören. Erhöhe die Lautstärke, trenne Kopfhörer und versuche es an einem ruhigen Ort erneut.",
-  "measureLatencyWarning": "Keine Kopfhörer verwenden. Das Mikrofon muss einen kurzen Ton aus dem Lautsprecher hören."
+  "measureLatencyWarning": "Keine Kopfhörer verwenden. Das Mikrofon muss einen kurzen Ton aus dem Lautsprecher hören.",
+  "keyboardGif": "GIF von der Tastatur",
+  "keyboardGifSubtitle": "GIFs mit Gboard und anderen suchen",
+  "keyboardGifHint": "GIF auswählen",
+  "keyboardGifHelp": "Öffne die GIFs deiner Tastatur und tippe auf eins. Nicht alle Tastaturen haben welche."
 }

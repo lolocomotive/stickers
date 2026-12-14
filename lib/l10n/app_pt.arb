@@ -214,5 +214,9 @@
   "measureLatency": "Medir automaticamente",
   "measuringLatency": "Ouvindo…",
   "latencyNotMeasured": "Não foi possível ouvir o som de teste. Aumente o volume, desconecte os fones e tente novamente em um lugar silencioso.",
-  "measureLatencyWarning": "Não use fones de ouvido. O microfone precisa ouvir um som curto do alto-falante."
+  "measureLatencyWarning": "Não use fones de ouvido. O microfone precisa ouvir um som curto do alto-falante.",
+  "keyboardGif": "GIF do teclado",
+  "keyboardGifSubtitle": "Buscar GIFs com o Gboard e outros",
+  "keyboardGifHint": "Escolha um GIF",
+  "keyboardGifHelp": "Abra os GIFs do seu teclado e toque em um. Nem todos os teclados têm GIFs."
 }

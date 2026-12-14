@@ -214,5 +214,9 @@
   "measureLatency": "Mesurer automatiquement",
   "measuringLatency": "Écoute en cours…",
   "latencyNotMeasured": "Le son de test n'a pas été entendu. Augmentez le volume, déconnectez les écouteurs et réessayez dans un endroit calme.",
-  "measureLatencyWarning": "N'utilisez pas d'écouteurs. Le microphone doit entendre un court son du haut-parleur."
+  "measureLatencyWarning": "N'utilisez pas d'écouteurs. Le microphone doit entendre un court son du haut-parleur.",
+  "keyboardGif": "GIF du clavier",
+  "keyboardGifSubtitle": "Chercher des GIF avec Gboard et d'autres",
+  "keyboardGifHint": "Choisir un GIF",
+  "keyboardGifHelp": "Ouvrez les GIF de votre clavier et touchez-en un. Tous les claviers n'en ont pas."
 }

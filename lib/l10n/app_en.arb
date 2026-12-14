@@ -307,5 +307,9 @@
   "measureLatency": "Measure automatically",
   "measuringLatency": "Listening…",
   "latencyNotMeasured": "Couldn't hear the test sound. Turn up the volume, disconnect headphones and try again in a quiet place.",
-  "measureLatencyWarning": "Don't use headphones. The microphone has to hear a short sound from the speaker."
+  "measureLatencyWarning": "Don't use headphones. The microphone has to hear a short sound from the speaker.",
+  "keyboardGif": "GIF from keyboard",
+  "keyboardGifSubtitle": "Search GIFs with Gboard and others",
+  "keyboardGifHint": "Choose a GIF",
+  "keyboardGifHelp": "Open the GIFs of your keyboard and tap one. Not all keyboards have them."
 }

@@ -19,7 +19,7 @@ class Setting<T> extends ValueNotifier<T> {
   }
 }
 
-enum VideoInputMethod { ask, gallery, filePicker }
+enum VideoInputMethod { ask, gallery, filePicker, keyboard }
 
 /// All user settings, backed by SharedPreferences.
 ///
