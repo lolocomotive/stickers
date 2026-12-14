@@ -6,6 +6,7 @@ import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
+import 'package:stickers/src/video/gif_frames.dart';
 import 'package:stickers/src/video/trim_limit.dart';
 import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
 
@@ -59,17 +60,9 @@ class GifTranscoder {
         return null;
       }
       final bytes = File(filePath).readAsBytesSync();
-      final gif = img.decodeGif(bytes);
+      final gif = GifFrames.parse(bytes);
       if (gif == null) return null;
-      int totalMs = 0;
-      for (final frame in gif.frames) {
-        totalMs += frame.frameDuration > 0 ? frame.frameDuration : 100;
-      }
-      return GifInfo(
-        width: gif.width,
-        height: gif.height,
-        duration: Duration(milliseconds: totalMs > 0 ? totalMs : 100),
-      );
+      return GifInfo(width: gif.width, height: gif.height, duration: Duration(milliseconds: gif.totalDuration));
     } catch (e) {
       debugPrint("Failed to inspect GIF: $e");
       return null;
@@ -135,29 +128,24 @@ class GifTranscoder {
 
 List<Uint8List> _thumbnailWorker((String, int, int) params) {
   final (gifPath, count, shortSide) = params;
-  final gif = img.decodeGif(File(gifPath).readAsBytesSync());
-  if (gif == null || gif.frames.isEmpty) return [];
-
-  final frameEndsMs = <int>[];
-  int totalMs = 0;
-  for (final frame in gif.frames) {
-    totalMs += frame.frameDuration > 0 ? frame.frameDuration : 100;
-    frameEndsMs.add(totalMs);
-  }
+  final gif = GifFrames.parse(File(gifPath).readAsBytesSync());
+  if (gif == null) return [];
 
   final thumbnails = <Uint8List>[];
-  int frameIndex = 0;
-  for (int i = 0; i < count; i++) {
+  int endMs = 0;
+  for (final (i, frame) in gif.indexed) {
+    endMs += gif.durations[i];
+    Uint8List? thumbnail;
     // Sample the middle of each slot so the thumbnail represents its segment
-    final timeMs = totalMs * (2 * i + 1) / (2 * count);
-    while (frameIndex < gif.frames.length - 1 && frameEndsMs[frameIndex] <= timeMs) {
-      frameIndex++;
+    while (thumbnails.length < count &&
+        (i == gif.length - 1 || gif.totalDuration * (2 * thumbnails.length + 1) / (2 * count) < endMs)) {
+      thumbnail ??= img.encodePng(
+        frame.width <= frame.height
+            ? img.copyResize(frame, width: min(shortSide, frame.width))
+            : img.copyResize(frame, height: min(shortSide, frame.height)),
+      );
+      thumbnails.add(thumbnail);
     }
-    final frame = img.Image.from(gif.frames[frameIndex], noAnimation: true);
-    final scaled = frame.width <= frame.height
-        ? img.copyResize(frame, width: min(shortSide, frame.width))
-        : img.copyResize(frame, height: min(shortSide, frame.height));
-    thumbnails.add(img.encodePng(scaled));
   }
   return thumbnails;
 }
@@ -240,7 +228,7 @@ Uint8List _transcodeWebpOverlayWorker(_WebpOverlayParams params, TranscodeProgre
     _QualitySettings(fpsStep: 3, quality: 30),
   ];
 
-  return _encodeUnderSizeLimit(attempts, webp.frames, (frame, fpsStep) {
+  return _encodeUnderSizeLimit(attempts, webp.frames, webp.numFrames, (frame, fpsStep) {
     // Imported stickers may have another size
     final composed = frame.width == 512 && frame.height == 512
         ? img.Image.from(frame, noAnimation: true)
@@ -283,15 +271,15 @@ Uint8List _transcodeWorker(_TranscodeParams params, TranscodeProgress report) {
     throw Exception("Unsupported or invalid GIF format.");
   }
   final bytes = File(params.gifPath).readAsBytesSync();
-  final gif = img.decodeGif(bytes);
-  if (gif == null || gif.numFrames == 0) {
+  final gif = GifFrames.parse(bytes);
+  if (gif == null) {
     throw Exception("Could not decode GIF animation.");
   }
 
-  final totalSourceFrames = gif.numFrames;
+  final totalSourceFrames = gif.length;
   final startIndex = (totalSourceFrames * params.startFraction).floor().clamp(0, totalSourceFrames - 1);
   final endIndex = (totalSourceFrames * params.endFraction).ceil().clamp(startIndex + 1, totalSourceFrames);
-  final selectedSourceFrames = gif.frames.sublist(startIndex, endIndex);
+  final selectedSourceFrames = gif.take(endIndex).skip(startIndex);
 
   final normRotation = ((params.rotationDegrees % 360) + 360) % 360;
 
@@ -309,7 +297,7 @@ Uint8List _transcodeWorker(_TranscodeParams params, TranscodeProgress report) {
     _QualitySettings(fpsStep: 4, quality: 20),
   ];
 
-  return _encodeUnderSizeLimit(attempts, selectedSourceFrames, (srcFrame, fpsStep) {
+  return _encodeUnderSizeLimit(attempts, selectedSourceFrames, endIndex - startIndex, (srcFrame, fpsStep) {
     // 1. Rotate first: the crop rect is normalized to the rotated preview
     final rotated = normRotation == 0 ? srcFrame : img.copyRotate(srcFrame, angle: normRotation);
 
@@ -345,25 +333,28 @@ img.Image _fitSticker(img.Image image) {
   return img.compositeImage(result, resized, dstX: (512 - width) ~/ 2, dstY: (512 - height) ~/ 2);
 }
 
-/// Encodes [frames] as an animated WebP, trying each of [attempts] in order until
+/// Encodes the [length] [frames] as an animated WebP, trying each of [attempts] in order until
 /// the result fits in [_maxStickerBytes]. Returns the last attempt if none fit.
 ///
 /// Frames are encoded one at a time so that [report] can follow each attempt.
 Uint8List _encodeUnderSizeLimit(
   List<_QualitySettings> attempts,
-  List<img.Image> frames,
+  Iterable<img.Image> frames,
+  int length,
   img.Image Function(img.Image frame, int fpsStep) buildFrame,
   TranscodeProgress report,
 ) {
   late Uint8List result;
   for (int attempt = 0; attempt < attempts.length; attempt++) {
     final setting = attempts[attempt];
-    final frameCount = (frames.length / setting.fpsStep).ceil();
+    final frameCount = (length / setting.fpsStep).ceil();
     final encoded = <_EncodedFrame>[];
     var remainingMs = maxStickerDuration.inMilliseconds;
     report(attempt, attempts.length, 0);
-    for (int i = 0; i < frames.length && remainingMs >= _minFrameMs; i += setting.fpsStep) {
-      final frame = buildFrame(frames[i], setting.fpsStep);
+    for (final (i, source) in frames.indexed) {
+      if (remainingMs < _minFrameMs) break;
+      if (i % setting.fpsStep != 0) continue;
+      final frame = buildFrame(source, setting.fpsStep);
       final bytes = img.encodeWebP(frame, lossless: false, quality: setting.quality, method: 3);
       final durationMs = max(_minFrameMs, min(frame.frameDuration, remainingMs));
       remainingMs -= durationMs;

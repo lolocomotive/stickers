@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart' show RangeValues;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:stickers/src/video/gif_frames.dart';
 import 'package:stickers/src/video/gif_transcoder.dart';
 import 'package:stickers/src/video/trim_limit.dart';
 
@@ -65,5 +66,39 @@ void main() {
       expect(await transcodedDuration(4, 500), 2000);
       expect(await transcodedDuration(8, 1500, speed: 2), 6000);
     });
+
+    test("keep what doesn't change from one frame to the next", () {
+      const black = [0, 0, 0], white = [255, 255, 255], red = [255, 0, 0];
+      final gif = Uint8List.fromList([
+        ..."GIF89a".codeUnits, 2, 0, 2, 0, 0, 0, 0,
+        // Black becomes the transparent color, which must not make the black pixels of the first frame transparent.
+        ..._gifFrame([black, red], [0, 0, 0, 1]),
+        ..._gifFrame([white, black], [0, 1, 1, 1], transparent: 1),
+        0x3b,
+      ]);
+      final frames = [
+        for (final frame in GifFrames.parse(gif)!)
+          [for (final pixel in frame) [pixel.r, pixel.g, pixel.b, pixel.a]],
+      ];
+      expect(frames, [
+        [[...black, 255], [...black, 255], [...black, 255], [...red, 255]],
+        [[...white, 255], [...black, 255], [...black, 255], [...red, 255]],
+      ]);
+    });
   });
+}
+
+/// A frame of 2x2 [pixels], which are indices of [colors].
+List<int> _gifFrame(List<List<int>> colors, List<int> pixels, {int? transparent}) {
+  // Codes of 3 bits. Starting over (4) every 2 pixels keeps them from getting longer, and 5 is the end.
+  final codes = [4, pixels[0], pixels[1], 4, pixels[2], pixels[3], 5];
+  var bits = 0;
+  for (final (i, code) in codes.indexed) {
+    bits |= code << (3 * i);
+  }
+  return [
+    0x21, 0xf9, 4, transparent == null ? 4 : 5, 10, 0, transparent ?? 0, 0,
+    0x2c, 0, 0, 0, 0, 2, 0, 2, 0, 0x80, ...colors.expand((color) => color),
+    2, 3, bits & 255, bits >> 8 & 255, bits >> 16, 0,
+  ];
 }
