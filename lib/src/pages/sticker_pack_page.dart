@@ -11,7 +11,7 @@ import 'package:stickers/src/settings/settings.dart';
 import 'package:stickers/src/video/gif_transcoder.dart';
 import 'package:stickers/src/dialogs/delete_confirm_dialog.dart';
 import 'package:stickers/src/dialogs/edit_pack_dialog.dart';
-import 'package:stickers/src/dialogs/edit_sticker_dialog.dart';
+import 'package:stickers/src/dialogs/sticker_dialog.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/dialogs/export_pack_dialog.dart';
 import 'package:stickers/src/dialogs/export_sticker_dialog.dart';
@@ -66,7 +66,7 @@ class StickerPackPageState extends State<StickerPackPage> {
     if (_isReorderMode) return;
     showDialog(
       context: context,
-      builder: ((context) => EditStickerDialog(widget.pack, index)),
+      builder: ((context) => StickerDialog(widget.pack, index)),
     ).then((_) => setState(() {}));
   }
 

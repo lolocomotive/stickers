@@ -27,6 +27,7 @@ import 'package:stickers/src/video/common.dart';
 import 'package:stickers/src/video/gif_transcoder.dart';
 import 'package:stickers/src/video/overlay_encode.dart';
 import 'package:stickers/src/widgets/draw_layer.dart';
+import 'package:stickers/src/widgets/emoji_field.dart';
 import 'package:stickers/src/widgets/sound_panel.dart';
 import 'package:stickers/src/widgets/sticker_view.dart';
 import 'package:stickers/src/widgets/text_layer.dart';
@@ -89,6 +90,10 @@ class _EditPageState extends State<EditPage> {
   /// Keeps the state of the panel, like a recording, when the screen is rotated.
   final _soundPanelKey = GlobalKey();
   late String? _sound = _editsExistingSticker ? widget.pack.stickers[widget.index].sound : widget.sound;
+
+  late final _emojis = TextEditingController(
+    text: _editsExistingSticker ? widget.pack.stickers[widget.index].emojis.join() : "❤",
+  );
 
   /// The sticker is 512x512 as opposed to the canvas, which is why we need a scale factor
   double scaleFactor = 0;
@@ -175,7 +180,7 @@ class _EditPageState extends State<EditPage> {
   /// Whether the sticker can't be changed now, because it's being exported or its sound is being recorded.
   bool get _isBusy => _exporting || _playback.isRecording.value;
 
-  /// Tray icons have no sound, and neither do the stickers imported together.
+  /// Tray icons have no sound or emojis, and neither do the stickers imported together.
   bool get _isInPack => !widget.returnResult && widget.index != trayIndex;
 
   Future<void> _setSound(String? path) async {
@@ -186,6 +191,7 @@ class _EditPageState extends State<EditPage> {
   @override
   void dispose() {
     _playback.dispose();
+    _emojis.dispose();
     _controller?.dispose();
     super.dispose();
   }
@@ -219,6 +225,13 @@ class _EditPageState extends State<EditPage> {
         resizeToAvoidBottomInset: false,
         appBar: AppBar(
           title: Text(AppLocalizations.of(context)!.editYourSticker),
+          actions: [
+            if (_isInPack)
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: EmojiField(controller: _emojis, isEnabled: !_isBusy),
+              ),
+          ],
         ),
         child: SafeArea(
           child: LayoutBuilder(builder: (context, constraints) {
@@ -692,11 +705,18 @@ class _EditPageState extends State<EditPage> {
     setState(() {
       _exporting = true;
     });
+    // It must have some, so it keeps the previous or default ones.
+    final emojis = _emojis.text.isEmpty ? null : _emojis.text.characters.toList();
     try {
       if (replace && jsonEncode(_normalizedLayers) == _initialLayers) {
         // Encoding the same image again would take time and make it worse.
         final sticker = widget.pack.stickers[widget.index];
-        if (_sound != sticker.sound) await setStickerSound(widget.pack, sticker, _sound);
+        if (emojis != null) sticker.emojis = emojis;
+        if (_sound != sticker.sound) {
+          await setStickerSound(widget.pack, sticker, _sound);
+        } else {
+          await widget.pack.onEdit();
+        }
         if (!context.mounted) return;
         Navigator.of(context).pop();
         Navigator.of(context).pop();
@@ -736,6 +756,7 @@ class _EditPageState extends State<EditPage> {
           editorData: editorData,
           replace: replace ? widget.index : null,
           sound: _sound,
+          emojis: emojis,
         );
       }
       if (!context.mounted) return;

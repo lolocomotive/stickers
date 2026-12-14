@@ -799,12 +799,15 @@ Future<Uint8List> _cropSticker(
 ///
 /// The background of [editorData] and the [sound] are copied next to the
 /// sticker. The caller keeps ownership of the originals.
+///
+/// Without [emojis], a replaced sticker keeps its own.
 Future<void> addToPack(
   StickerPack pack,
   Uint8List data, {
   EditorData? editorData,
   int? replace,
   String? sound,
+  List<String>? emojis,
 }) async {
   await cleanUpFinished();
   final dir = pack.directory;
@@ -845,8 +848,9 @@ Future<void> addToPack(
     sticker.source = stickerFile.path;
     sticker.editorData = editorDataFile?.path;
     sticker.sound = soundPath;
+    if (emojis != null) sticker.emojis = emojis;
   } else {
-    pack.stickers.add(Sticker(stickerFile.path, ["❤"], editorDataFile?.path, sound: soundPath));
+    pack.stickers.add(Sticker(stickerFile.path, emojis ?? ["❤"], editorDataFile?.path, sound: soundPath));
   }
 
   await pack.onEdit();
