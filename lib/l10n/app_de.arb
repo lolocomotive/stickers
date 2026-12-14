@@ -194,5 +194,7 @@
     "issueAnimationTooLong": "Die Animation ist länger als 10 Sekunden. Bearbeite und speichere den Sticker, um sie zu kürzen.",
     "issueTooManyEmojis": "Mehr als 3 Emojis. Öffne den Sticker und entferne welche.",
     "whatsappRejectedPack": "WhatsApp hat das Pack aus diesem Grund abgelehnt:\n\n{reason}",
-    "whatsappRejectedPackUnknown": "WhatsApp hat das Pack ohne Begründung abgelehnt. Die App hat das Pack geprüft und kein Problem gefunden.\n\nAktualisiere WhatsApp und versuche es erneut. Falls es weiterhin fehlschlägt, finde mit weniger Stickern den Verursacher und melde das Problem auf GitHub."
+    "whatsappRejectedPackUnknown": "WhatsApp hat das Pack ohne Begründung abgelehnt. Die App hat das Pack geprüft und kein Problem gefunden.\n\nAktualisiere WhatsApp und versuche es erneut. Falls es weiterhin fehlschlägt, finde mit weniger Stickern den Verursacher und melde das Problem auf GitHub.",
+  "animateStickers": "Sticker in Paketen animieren",
+  "animateStickersDescription": "Wenn aus, werden animierte Sticker nur beim Öffnen abgespielt. Hilfreich für langsamere Handys."
 }

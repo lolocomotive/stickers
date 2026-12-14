@@ -287,5 +287,7 @@
       }
     }
   },
-  "whatsappRejectedPackUnknown": "WhatsApp refused the pack without saying why. The app checked the pack and found no problem.\n\nUpdate WhatsApp and try again. If it still fails, try with fewer stickers to find the one causing it, and report the issue on GitHub."
+  "whatsappRejectedPackUnknown": "WhatsApp refused the pack without saying why. The app checked the pack and found no problem.\n\nUpdate WhatsApp and try again. If it still fails, try with fewer stickers to find the one causing it, and report the issue on GitHub.",
+  "animateStickers": "Animate stickers in packs",
+  "animateStickersDescription": "If off, animated stickers only play when you open them. Useful for slower phones."
 }

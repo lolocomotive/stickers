@@ -71,6 +71,8 @@ abstract final class StickerPreviews {
 
   /// Creates the missing previews of the stickers in [packs], while none is being requested.
   static void createAll(Iterable<StickerPack> packs) {
+    // They are only needed to play.
+    if (!settings.animateStickers.value) return;
     for (final pack in packs.where((pack) => pack.animated)) {
       _later.addAll([for (final sticker in pack.stickers) relativePath(sticker.source, packsDir)]);
     }

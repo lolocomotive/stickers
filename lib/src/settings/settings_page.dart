@@ -31,6 +31,7 @@ class SettingsPage extends StatelessWidget {
         settings.defaultStretch,
         settings.defaultAspectRatio,
         settings.videoInputMethod,
+        settings.animateStickers,
         settings.quickMode,
         settings.defaultTitle,
         settings.defaultAuthor,
@@ -103,6 +104,19 @@ class SettingsPage extends StatelessWidget {
                   onPressed: () => _showQuickModeDefaultsDialog(context),
                   child: Text(AppLocalizations.of(context)!.edit)),
             ),
+          ListTile(
+            onTap: () => settings.animateStickers.value = !settings.animateStickers.value,
+            leading: const Icon(Icons.animation),
+            title: Text(AppLocalizations.of(context)!.animateStickers),
+            subtitle: Opacity(
+              opacity: .7,
+              child: Text(AppLocalizations.of(context)!.animateStickersDescription),
+            ),
+            trailing: Switch(
+              value: settings.animateStickers.value,
+              onChanged: (v) => settings.animateStickers.value = v,
+            ),
+          ),
           ListTile(
             onTap: () {
               Navigator.of(context).pushNamed("/settings/fonts");

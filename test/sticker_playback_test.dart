@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
@@ -11,11 +12,14 @@ import 'package:stickers/src/pages/sticker_pack_page.dart';
 import 'package:stickers/src/widgets/sticker_pack_preview_card.dart';
 import 'package:stickers/src/widgets/sticker_player.dart';
 import 'package:stickers/src/widgets/sticker_thumbnail.dart';
+import 'package:stickers/src/settings/settings.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    settings = await Settings.load();
     final root = Directory.systemTemp.path.replaceAll("\\", "/");
     packsDir = "$root/packs";
     previewsDir = "$root/previews";
@@ -54,6 +58,21 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -250));
     await tester.pumpAndSettle();
     expect(player(tester, 6).isPlaying, isTrue);
+    expect(player(tester, 0).isPlaying, isFalse);
+  });
+
+  testWidgets("stickers don't play if it's turned off in the settings", (tester) async {
+    settings.animateStickers.value = false;
+    await tester.pumpWidget(app(list()));
+    await tester.pumpAndSettle();
+    expect(player(tester, 0).isPlaying, isFalse);
+
+    settings.animateStickers.value = true;
+    await tester.pumpAndSettle();
+    expect(player(tester, 0).isPlaying, isTrue);
+
+    settings.animateStickers.value = false;
+    await tester.pumpAndSettle();
     expect(player(tester, 0).isPlaying, isFalse);
   });
 

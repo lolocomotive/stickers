@@ -4,11 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:stickers/src/checker_painter.dart';
 import 'package:stickers/src/data/sticker_previews.dart';
+import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/widgets/sticker_player.dart';
 
 /// Shows a sticker in a list, over a checkerboard showing its transparency.
 ///
-/// Animated stickers only play while they can be seen. Others are decoded at
+/// Animated stickers only play while they can be seen, unless that is turned off in the settings. Others are decoded at
 /// the size they are displayed at.
 class StickerThumbnail extends StatefulWidget {
   final File file;
@@ -123,6 +124,13 @@ class AnimatedStickerState extends State<AnimatedSticker> {
     player = AnimatedSticker.createPlayer((_preview ?? widget.file).path);
     _canPlay = _preview != null;
     if (!_canPlay) _createPreview();
+    settings.animateStickers.addListener(_onSettingChanged);
+  }
+
+  void _onSettingChanged() {
+    if (!_canPlay) _createPreview();
+    _scheduleCheck();
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
@@ -160,6 +168,7 @@ class AnimatedStickerState extends State<AnimatedSticker> {
 
   @override
   void dispose() {
+    settings.animateStickers.removeListener(_onSettingChanged);
     _unsubscribe();
     player.dispose();
     super.dispose();
@@ -181,6 +190,10 @@ class AnimatedStickerState extends State<AnimatedSticker> {
       _checkScheduled = false;
       if (!mounted) return;
       // There is no route while being dragged.
+      if (!settings.animateStickers.value) {
+        player.isPlaying = false;
+        return;
+      }
       final isVisible = (ModalRoute.isCurrentOf(context) ?? true) && _isInView();
       player.isPlaying = isVisible && _canPlay;
       // The preview is needed before those of the stickers out of view.
@@ -201,6 +214,7 @@ class AnimatedStickerState extends State<AnimatedSticker> {
   }
 
   Future<void> _createPreview() async {
+    if (!settings.animateStickers.value) return;
     final path = widget.file.path;
     final preview = await StickerPreviews.create(path);
     if (!mounted || widget.file.path != path || _canPlay) return;

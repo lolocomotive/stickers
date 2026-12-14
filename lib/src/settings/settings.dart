@@ -52,6 +52,9 @@ class Settings {
   /// Where videos for animated stickers are picked from.
   late final videoInputMethod = _enum("videoInputMethod", VideoInputMethod.values, VideoInputMethod.ask);
 
+  /// Whether animated stickers play in packs and lists of them, and not just when they are opened.
+  late final animateStickers = _bool("animateStickers", true);
+
   static const supportedLocales = ["en", "fr", "de", "ru", "pt"];
 
   static String _systemLocale() =>
