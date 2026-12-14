@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -132,6 +133,59 @@ void main() {
       ];
       await cleanUpPacks();
       expect(File("$packsDir/p/unknown.webp").existsSync(), isTrue);
+    });
+  });
+
+  group("sounds", () {
+    final opus = File("test/sounds/chime.opus").absolute.path;
+
+    StickerPack createPack() {
+      touch("$packsDir/p/0.webp");
+      final pack = StickerPack("t", "a", "p", [Sticker("$packsDir/p/0.webp", ["❤"], null)], "1", false);
+      packs = [pack];
+      return pack;
+    }
+
+    test("are copied, saved, kept by the clean up and deleted", () async {
+      final pack = createPack();
+      await setStickerSound(pack, pack.stickers.single, opus);
+      final first = pack.stickers.single.sound!;
+      expect(first, startsWith("$packsDir/p/"));
+      expect(File(first).readAsBytesSync(), File(opus).readAsBytesSync());
+
+      packs = await getPacks();
+      expect(packs.single.stickers.single.sound, first);
+      await cleanUpPacks();
+      expect(File(first).existsSync(), isTrue);
+
+      final loaded = packs.single;
+      await setStickerSound(loaded, loaded.stickers.single, opus);
+      final second = loaded.stickers.single.sound!;
+      expect(File(first).existsSync(), isFalse);
+      expect(File(second).existsSync(), isTrue);
+
+      await setStickerSound(loaded, loaded.stickers.single, null);
+      expect(loaded.stickers.single.sound, isNull);
+      expect(File(second).existsSync(), isFalse);
+      expect(File(opus).existsSync(), isTrue);
+    });
+
+    test("that WhatsApp would reject are not added", () async {
+      final pack = createPack();
+      final invalid = touch("$dataDir/invalid.opus");
+      await expectLater(setStickerSound(pack, pack.stickers.single, invalid.path), throwsA(isA<FileSystemException>()));
+      expect(pack.stickers.single.sound, isNull);
+    });
+
+    test("follow their sticker when it is replaced", () async {
+      final pack = createPack();
+      await setStickerSound(pack, pack.stickers.single, opus);
+      final previous = pack.stickers.single.sound!;
+      await addToPack(pack, Uint8List(1), replace: 0, sound: previous);
+      final sound = pack.stickers.single.sound!;
+      expect(sound, isNot(previous));
+      expect(File(sound).existsSync(), isTrue);
+      expect(File(previous).existsSync(), isFalse);
     });
   });
 

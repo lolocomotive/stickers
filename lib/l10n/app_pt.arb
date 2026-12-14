@@ -195,6 +195,7 @@
   "issueTooManyEmojis": "Mais de 3 emojis. Abra a figurinha e remova alguns.",
   "whatsappRejectedPack": "O WhatsApp recusou o pacote por este motivo:\n\n{reason}",
   "whatsappRejectedPackUnknown": "O WhatsApp recusou o pacote sem dizer o motivo. O aplicativo verificou o pacote e não encontrou problemas.\n\nAtualize o WhatsApp e tente novamente. Se ainda falhar, tente com menos figurinhas para encontrar a que causa o problema e relate-o no GitHub.",
+  "issueSound": "O som está danificado, ausente ou tem mais de 10 segundos. Abra a figurinha, remova o som e adicione-o novamente.",
   "animateStickers": "Animar figurinhas nos pacotes",
   "animateStickersDescription": "Se desativado, as figurinhas animadas só são reproduzidas ao abri-las. Útil para celulares mais lentos."
 }

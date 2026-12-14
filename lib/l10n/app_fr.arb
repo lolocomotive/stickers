@@ -195,6 +195,7 @@
   "issueTooManyEmojis": "Plus de 3 émojis. Ouvre le sticker et retires-en.",
   "whatsappRejectedPack": "WhatsApp a refusé le pack pour cette raison :\n\n{reason}",
   "whatsappRejectedPackUnknown": "WhatsApp a refusé le pack sans dire pourquoi. L'application a vérifié le pack et n'a trouvé aucun problème.\n\nMets WhatsApp à jour et réessaie. Si ça échoue encore, essaie avec moins de stickers pour trouver celui qui pose problème, et signale-le sur GitHub.",
+  "issueSound": "Le son est endommagé, manquant ou dure plus de 10 secondes. Ouvrez le sticker, retirez le son et ajoutez-le à nouveau.",
   "animateStickers": "Animer les stickers dans les packs",
   "animateStickersDescription": "Si désactivé, les stickers animés ne sont joués que lorsqu'ils sont ouverts. Utile sur les téléphones plus lents."
 }

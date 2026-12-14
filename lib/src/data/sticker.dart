@@ -11,7 +11,10 @@ class Sticker {
   String? editorData;
   List<String> emojis;
 
-  Sticker(this.source, this.emojis, this.editorData);
+  /// Absolute path of the sound WhatsApp plays when the sticker is tapped, if any.
+  String? sound;
+
+  Sticker(this.source, this.emojis, this.editorData, {this.sound});
 
   /// Paths are stored relative to [packsDir].
   Map<String, dynamic> toJson() {
@@ -19,6 +22,7 @@ class Sticker {
       "source": relativePath(source, packsDir),
       "emojis": emojis,
       "editorData": editorData == null ? null : relativePath(editorData!, packsDir),
+      "sound": sound == null ? null : relativePath(sound!, packsDir),
     };
   }
 
@@ -26,10 +30,12 @@ class Sticker {
   factory Sticker.fromJson(Map<String, dynamic> json, {String? root}) {
     root ??= packsDir;
     final editorData = json["editorData"] as String?;
+    final sound = json["sound"] as String?;
     return Sticker(
       resolvePath(json["source"], root),
       (json["emojis"] as List<dynamic>? ?? []).map<String>((e) => e as String).toList(),
       editorData == null ? null : resolvePath(editorData, root),
+      sound: sound == null ? null : resolvePath(sound, root),
     );
   }
 

@@ -46,7 +46,7 @@ dependencies:
   whatsapp_stickers_plus:
     git:
       url: https://github.com/lolocomotive/whatsapp_stickers_plus
-      ref: 24dbb9c6b5799f422c2dcb14dbfdf02f552132a5
+      ref: 98994883bb2c23fb9587c40f15ec163fa1be3027
   flutter_archive:
     git:
       url: https://github.com/lolocomotive/flutter_archive

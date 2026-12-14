@@ -1036,11 +1036,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "24dbb9c6b5799f422c2dcb14dbfdf02f552132a5"
-      resolved-ref: "24dbb9c6b5799f422c2dcb14dbfdf02f552132a5"
+      ref: "98994883bb2c23fb9587c40f15ec163fa1be3027"
+      resolved-ref: "98994883bb2c23fb9587c40f15ec163fa1be3027"
       url: "https://github.com/lolocomotive/whatsapp_stickers_plus"
     source: git
-    version: "1.2.0"
+    version: "1.3.0"
   win32:
     dependency: transitive
     description:

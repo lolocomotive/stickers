@@ -35,5 +35,11 @@ String _describe(AppLocalizations l10n, StickerPackIssueType type) {
     .stickerFrameTooShort => l10n.issueFrameTooShort,
     .stickerAnimationTooLong => l10n.issueAnimationTooLong,
     .tooManyEmojis => l10n.issueTooManyEmojis,
+    .soundNotFound ||
+    .soundTooLarge ||
+    .soundUnsupportedFormat ||
+    .soundCorrupted ||
+    .soundTooLong ||
+    .soundHasEditList => l10n.issueSound,
   };
 }

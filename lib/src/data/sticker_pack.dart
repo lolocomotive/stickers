@@ -49,7 +49,12 @@ class StickerPack {
     );
 
     for (final sticker in stickers) {
-      stickerPack.addSticker(sticker.getWhatsappStickerImage(), sticker.emojis);
+      final sound = sticker.sound;
+      stickerPack.addSticker(
+        sticker.getWhatsappStickerImage(),
+        sticker.emojis,
+        sound: sound == null ? null : WhatsappStickerSound.fromFile(sound),
+      );
     }
 
     debugPrint("Adding $title ($id)  v=$imageDataVersion to Whatsapp");

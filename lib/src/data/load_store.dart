@@ -121,6 +121,23 @@ Future<Map<String, dynamic>?> _copyEditorData(
   }
 }
 
+/// Copies the sound at [source] to [targetBase] followed by its extension, and returns the path of the copy.
+///
+/// Returns null if WhatsApp wouldn't accept it, as it would then reject the whole pack.
+Future<String?> _copySound(String source, String targetBase) async {
+  try {
+    final bytes = await File(source).readAsBytes();
+    final issue = validateSound(bytes, fileName: source);
+    if (issue != null) throw FormatException(issue.message);
+    final target = "$targetBase.${extensionOf(source)}";
+    await File(target).writeAsBytes(bytes, flush: true);
+    return target;
+  } catch (e) {
+    debugPrint("Couldn't copy sound $source: $e");
+    return null;
+  }
+}
+
 /// Font families used by the text layers of editor data.
 Iterable<String> _fontsUsed(Map<String, dynamic> editorData) => (editorData["layers"] as List)
     .whereType<Map>()
@@ -145,7 +162,12 @@ Future<File> createPackZip(StickerPack pack, Directory exportDir, {bool includeE
       await stickerFile.copy("${packDir.path}$i.webp");
       final stickerJson = sticker.toJson()
         ..["source"] = "$i.webp"
-        ..["editorData"] = null;
+        ..["editorData"] = null
+        ..["sound"] = null;
+      if (sticker.sound != null) {
+        final sound = await _copySound(sticker.sound!, "${packDir.path}$i");
+        if (sound != null) stickerJson["sound"] = baseName(sound);
+      }
       if (includeEditData && sticker.editorData != null) {
         final data = await _copyEditorData(
           sticker.editorData!,
@@ -308,6 +330,10 @@ Future<void> deleteStickerFiles(Sticker sticker) async {
     if (await file.exists()) {
       await file.delete();
     }
+    if (sticker.sound != null) {
+      final soundFile = File(sticker.sound!);
+      if (await soundFile.exists()) await soundFile.delete();
+    }
     if (sticker.editorData != null) {
       final editorFile = File(sticker.editorData!);
       if (await editorFile.exists()) {
@@ -421,6 +447,8 @@ Future<void> importPack(File f) async {
                           ? ["❤"]
                           : (sticker["emojis"] as List).map((e) => e.toString()).toList(),
                       null,
+                      // Named like in the sample app of WhatsApp.
+                      sound: sticker["sound_file"] is String ? "${dir.path}/${sticker["sound_file"]}" : null,
                     ),
                   )
                   .toList(),
@@ -505,7 +533,8 @@ Future<void> _addImportedPack(StickerPack pack, {required String root}) async {
         if (data != null) editorData = "${packDir.path}/$name.json";
       }
       final emojis = sticker.emojis.isEmpty ? ["❤"] : sticker.emojis.take(WhatsappStickerLimits.maxEmojis).toList();
-      imported.add(Sticker(target.path, emojis, editorData));
+      final sound = sticker.sound == null ? null : await _copySound(sticker.sound!, "${packDir.path}/$name");
+      imported.add(Sticker(target.path, emojis, editorData, sound: sound));
     }
     if (imported.isEmpty) throw Exception("The pack contains no stickers");
     pack.stickers = imported;
@@ -638,6 +667,8 @@ Future<void> _deleteUnusedFiles(StickerPack pack) async {
     ...stickers,
     for (final sticker in pack.stickers)
       if (sticker.editorData != null) _normalize(sticker.editorData!),
+    for (final sticker in pack.stickers)
+      if (sticker.sound != null) _normalize(sticker.sound!),
     if (pack.trayIcon != null) _normalize(pack.trayIcon!),
     _normalize(pack.whatsappTrayPath),
   };
@@ -766,9 +797,15 @@ Future<Uint8List> _cropSticker(
 /// Adds the sticker [data] to [pack], or replaces the sticker at index
 /// [replace], and saves the packs.
 ///
-/// The background of [editorData] is copied next to the sticker. The caller
-/// keeps ownership of the original.
-Future<void> addToPack(StickerPack pack, Uint8List data, {EditorData? editorData, int? replace}) async {
+/// The background of [editorData] and the [sound] are copied next to the
+/// sticker. The caller keeps ownership of the originals.
+Future<void> addToPack(
+  StickerPack pack,
+  Uint8List data, {
+  EditorData? editorData,
+  int? replace,
+  String? sound,
+}) async {
   await cleanUpFinished();
   final dir = pack.directory;
   await Directory(dir).create(recursive: true);
@@ -776,6 +813,7 @@ Future<void> addToPack(StickerPack pack, Uint8List data, {EditorData? editorData
   final filename = "${replace ?? pack.stickers.length}_${uid()}";
   final stickerFile = File("$dir/$filename.webp");
   File? editorDataFile;
+  String? soundPath;
 
   try {
     if (editorData != null) {
@@ -791,25 +829,50 @@ Future<void> addToPack(StickerPack pack, Uint8List data, {EditorData? editorData
       editorDataFile = File("$dir/$filename.json");
       await editorDataFile.writeAsString(jsonEncode(editorData.toJson()), flush: true);
     }
+    if (sound != null) soundPath = await _copySound(sound, "$dir/$filename");
     await stickerFile.writeAsBytes(data, flush: true);
   } catch (_) {
-    await deleteStickerFiles(Sticker(stickerFile.path, [], editorDataFile?.path ?? "$dir/$filename.json"));
+    await deleteStickerFiles(
+      Sticker(stickerFile.path, [], editorDataFile?.path ?? "$dir/$filename.json", sound: soundPath),
+    );
     rethrow;
   }
 
   Sticker? replaced;
   if (replace != null) {
     final sticker = pack.stickers[replace];
-    replaced = Sticker(sticker.source, sticker.emojis, sticker.editorData);
+    replaced = Sticker(sticker.source, sticker.emojis, sticker.editorData, sound: sticker.sound);
     sticker.source = stickerFile.path;
     sticker.editorData = editorDataFile?.path;
+    sticker.sound = soundPath;
   } else {
-    pack.stickers.add(Sticker(stickerFile.path, ["❤"], editorDataFile?.path));
+    pack.stickers.add(Sticker(stickerFile.path, ["❤"], editorDataFile?.path, sound: soundPath));
   }
 
   await pack.onEdit();
   // Only deleted once packs.json no longer refers to them.
   if (replaced != null) await deleteStickerFiles(replaced);
+}
+
+/// Makes a copy of [sound] the sound of [sticker], or removes it if it's null, and saves the packs.
+Future<void> setStickerSound(StickerPack pack, Sticker sticker, String? sound) async {
+  await cleanUpFinished();
+  String? copy;
+  if (sound != null) {
+    copy = await _copySound(sound, "${pack.directory}/sound_${uid()}");
+    if (copy == null) throw FileSystemException("Invalid sound", sound);
+  }
+  final previous = sticker.sound;
+  sticker.sound = copy;
+  await pack.onEdit();
+  // Only deleted once packs.json no longer refers to it.
+  if (previous != null) {
+    try {
+      await File(previous).delete();
+    } catch (e) {
+      debugPrint("Couldn't delete sound $previous: $e");
+    }
+  }
 }
 
 Future<File> saveTemp(Uint8List data, String extension) async {
