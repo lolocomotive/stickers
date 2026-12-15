@@ -1,0 +1,9 @@
+✏️ Editable stickers: reopen and tweak them later
+📥 Bulk import with optional cropping
+👆 Select multiple stickers and packs by holding and dragging
+🎞️ Animated GIF support and video trim bar
+📤 Export in multiple formats, with progress
+📂 Open .zip, .wastickers and .stickify files directly
+🎨 New settings: default fit, aspect ratio, video source, dynamic colors, accent color
+🌍 Russian and Brazilian Portuguese translations
+🐛 Many fixes and performance improvements
