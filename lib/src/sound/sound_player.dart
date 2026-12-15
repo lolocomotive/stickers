@@ -7,7 +7,7 @@ import 'package:video_player/video_player.dart';
 
 /// Plays a part of the sound of an audio or video file. Notifies its listeners on every frame while it plays.
 class SoundPlayer extends ChangeNotifier {
-  SoundPlayer(String path, {required Duration end, this.loop = false, this.onFinished})
+  SoundPlayer(String path, {required Duration end, this.onFinished})
     : _end = end,
       _controller = VideoPlayerController.file(File(path)) {
     _initialized = _controller.initialize();
@@ -18,9 +18,6 @@ class SoundPlayer extends ChangeNotifier {
 
   final VideoPlayerController _controller;
   late final Future<void> _initialized;
-
-  /// Whether to start again at the end.
-  final bool loop;
 
   /// Called when the end is reached, or when the file can't be played.
   final VoidCallback? onFinished;
@@ -42,6 +39,10 @@ class SoundPlayer extends ChangeNotifier {
   late final _ticker = Ticker((_) => _onTick());
 
   bool get isPlaying => _isPlaying;
+
+  /// Whether the file can't be played.
+  bool get hasFailed => _hasFailed;
+  bool _hasFailed = false;
 
   Duration get position {
     final position = _knownPosition + _sinceKnown.elapsed;
@@ -74,6 +75,7 @@ class SoundPlayer extends ChangeNotifier {
       await _controller.play();
     } catch (e) {
       debugPrint("Couldn't play sound: $e");
+      _hasFailed = true;
       if (call == _call) _finish();
       return;
     }
@@ -100,10 +102,9 @@ class SoundPlayer extends ChangeNotifier {
   void _onValue() {
     if (!_isPlaying || _isSeeking) return;
     final value = _controller.value;
-    if (value.hasError || (value.isCompleted && !loop)) {
+    if (value.hasError) _hasFailed = true;
+    if (value.hasError || value.isCompleted) {
       _finish();
-    } else if (value.isCompleted) {
-      play();
     } else if (value.position != _knownPosition || value.isPlaying != _sinceKnown.isRunning) {
       // Also when the app goes to the background and comes back, which pauses the player.
       _setKnownPosition(value.position, isMoving: value.isPlaying);
@@ -112,7 +113,7 @@ class SoundPlayer extends ChangeNotifier {
 
   void _onTick() {
     if (!_isSeeking && position >= _end) {
-      loop ? play() : _finish();
+      _finish();
     } else {
       notifyListeners();
     }

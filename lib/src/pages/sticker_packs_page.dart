@@ -1,14 +1,11 @@
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
-import 'package:stickers/src/data/storage.dart';
 import 'package:stickers/src/dialogs/create_pack_dialog.dart';
 import 'package:stickers/src/dialogs/delete_confirm_dialog.dart';
-import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/dialogs/export_pack_dialog.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pages/default_page.dart';
@@ -75,7 +72,7 @@ class StickerPacksPageState extends State<StickerPacksPage> {
       builder: (context) => ExportPackDialog(packCount: _selectedPacks.length),
     );
     if (includeEditData == null || !mounted) return;
-    await exportWithFeedback(context, () => exportPacks(_selectedPacks.toList(), includeEditData: includeEditData));
+    await exportPacksWithProgress(context, _selectedPacks.toList(), includeEditData: includeEditData);
   }
 
   Future<void> _deleteSelectedPacks() async {
@@ -168,35 +165,16 @@ class StickerPacksPageState extends State<StickerPacksPage> {
                   FloatingActionButton(
                     tooltip: AppLocalizations.of(context)!.import,
                     onPressed: () async {
+                      // Filtering by extension would hide .wastickers and .stickify files, as Android only knows how to
+                      // filter by MIME type and they have none.
                       final files = await FilePicker.pickFiles(
-                        type: FileType.custom,
-                        allowedExtensions: const ['stickify', 'zip', 'wastickers'],
                         dialogTitle: AppLocalizations.of(context)!.selectPack,
                       );
-                      for (final f in files) {
-                        try {
-                          if (f.path == null || !isSupportedPack(f.path!)) {
-                            if (context.mounted) showUnsupportedFormatDialog(context);
-                            continue;
-                          }
-                          await importPack(File(f.path!));
-                          setState(() {});
-                        } on Exception catch (e, st) {
-                          debugPrint(e.toString());
-                          debugPrintStack(stackTrace: st);
-                          if (!context.mounted) return;
-                          showDialog(
-                            context: context,
-                            builder: (context) => ErrorDialog(
-                              title: AppLocalizations.of(context)!.couldntImportPack,
-                              message: AppLocalizations.of(context)!.checkPack,
-                            ),
-                          );
-                        } finally {
-                          await deleteTemporaryFile(f.path);
-                        }
-                      }
-                      setState(() {});
+                      if (!context.mounted) return;
+                      await importPacksWithProgress(
+                        Navigator.of(context, rootNavigator: true),
+                        [for (final file in files) ?file.path],
+                      );
                     },
                     mini: true,
                     child: const Icon(Icons.upload_file),

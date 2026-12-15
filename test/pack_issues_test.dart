@@ -1,5 +1,4 @@
-import 'dart:io';
-import 'dart:typed_data';
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +8,8 @@ import 'package:stickers/src/pack_issues.dart';
 import 'package:stickers/src/settings/settings.dart';
 import 'package:stickers/src/video/gif_transcoder.dart';
 import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
+
+import 'native.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -36,21 +37,14 @@ void main() {
   });
 
   group("re-encoding makes valid stickers out of", () {
-    late Directory dir;
-    setUp(() => dir = Directory.systemTemp.createTempSync("issues_test"));
-    tearDown(() => dir.deleteSync(recursive: true));
-
     img.Image frame(int side, int duration, int red) =>
         img.Image(width: side, height: side, numChannels: 4, frameDuration: duration)
           ..clear(img.ColorRgba8(red, 0, 0, 255));
 
     Future<void> expectFixed(img.Image image) async {
-      final file = File("${dir.path}/a.webp")..writeAsBytesSync(img.encodeWebP(image));
-      expect(await validateSticker(file.readAsBytesSync(), animated: true), isNotEmpty);
-      final fixed = await GifTranscoder.transcodeWebpWithOverlay(
-        webpPath: file.path,
-        overlayBytes: img.encodePng(img.Image(width: 512, height: 512, numChannels: 4)),
-      );
+      final sticker = img.encodeWebP(image);
+      expect(await validateSticker(sticker, animated: true), isNotEmpty);
+      final fixed = await GifTranscoder.fitSticker(sticker);
       expect(await validateSticker(fixed, animated: true), isEmpty);
     }
 
@@ -59,18 +53,28 @@ void main() {
     test("short frames", () => expectFixed(frame(512, 2, 0)..addFrame(frame(512, 2, 200))));
     test("long animations", () => expectFixed(frame(512, 7000, 0)..addFrame(frame(512, 7000, 200))));
 
-    test("a single frame, still or animated", () async {
-      final still = img.encodeWebP(frame(512, 0, 100));
-      final fixed = ensureAnimated(still);
-      expect(await validateSticker(fixed, animated: true), isEmpty);
-      expect(ensureAnimated(fixed), same(fixed));
 
-      // Drop the second frame, both have the same size.
-      final frameSize = ByteData.sublistView(fixed).getUint32(12 + 18 + 14 + 4, Endian.little) + 8;
-      final single = fixed.sublist(0, fixed.length - frameSize);
-      ByteData.sublistView(single).setUint32(4, single.length - 8, Endian.little);
-      expect(WebpInfo.parse(single).frameDurations, hasLength(1));
-      expect(await validateSticker(ensureAnimated(single), animated: true), isEmpty);
+    test("large files", () async {
+      final random = Random(0);
+      final noise = img.Image(width: 512, height: 512, numChannels: 4);
+      for (final pixel in noise) {
+        pixel.setRgba(random.nextInt(256), random.nextInt(256), random.nextInt(256), 255);
+      }
+      await expectFixed(noise);
     });
-  });
+
+    test("noise, which can hardly be compressed", () async {
+      final random = Random(0);
+      img.Image? noise;
+      for (int i = 0; i < 40; i++) {
+        final frame = img.Image(width: 512, height: 512, numChannels: 4, frameDuration: 250);
+        for (final pixel in frame) {
+          final value = random.nextInt(1 << 25);
+          pixel.setRgba(value & 255, (value >> 8) & 255, (value >> 16) & 255, (value >> 24) * 255);
+        }
+        noise == null ? noise = frame : noise.addFrame(frame);
+      }
+      await expectFixed(noise!);
+    });
+  }, skip: skipWithoutNativeLibrary);
 }

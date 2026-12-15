@@ -18,6 +18,7 @@ dependencies:
   animations: ^2.0.11
   characters: ^1.4.0
   ffi: ^2.1.0
+  http: ^1.6.0
   image_picker: ^1.1.2
   package_info_plus: ^10.1.0
   path_provider: ^2.1.5
@@ -34,10 +35,6 @@ dependencies:
     git:
       url: https://github.com/lolocomotive/matrix_gesture_detector
       ref: 62749b7e18f6a61834ca7f5bb45f9c7ace12bdd2
-  extended_image:
-    git:
-      url: https://github.com/lolocomotive/extended_image
-      ref: 9a0a7a577c29519d3535b14db95922bb0d53b78c
   image_editor:
     git:
       url: https://github.com/lolocomotive/flutter_image_editor
@@ -46,7 +43,7 @@ dependencies:
   whatsapp_stickers_plus:
     git:
       url: https://github.com/lolocomotive/whatsapp_stickers_plus
-      ref: 98994883bb2c23fb9587c40f15ec163fa1be3027
+      ref: 89a3e7376d4282a71039cc327e5fd07466b2224f
   flutter_archive:
     git:
       url: https://github.com/lolocomotive/flutter_archive

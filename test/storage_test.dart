@@ -22,6 +22,7 @@ void main() {
     root = Directory.systemTemp.createTempSync("stickers_test").absolute;
     dataDir = root.path.replaceAll("\\", "/");
     packsDir = "$dataDir/packs";
+    previewsDir = "$dataDir/previews";
     Directory(packsDir).createSync();
   });
 

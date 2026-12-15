@@ -140,7 +140,7 @@ class StickerPackPageState extends State<StickerPackPage> {
       builder: (context) => const ExportPackDialog(),
     );
     if (includeEditData == null || !mounted) return;
-    await exportWithFeedback(context, () => exportPack(widget.pack, includeEditData: includeEditData));
+    await exportPacksWithProgress(context, [widget.pack], includeEditData: includeEditData);
   }
 
   Future<void> _exportSelectedStickers() async {

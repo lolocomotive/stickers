@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
 import 'dart:math' hide log;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -81,14 +82,16 @@ class _EditPageState extends State<EditPage> {
   /// Draw layers removed by the last clear, with their index, so the clear can be undone.
   List<(int, DrawLayer)>? _clearedLayers;
   final double maxWidth = 200;
-  String? _message;
-  double? _exportProgress;
+
+  /// Whether an animated sticker is being encoded, which takes longer.
+  bool _encoding = false;
+  final _encodingProgress = ValueNotifier<double>(0);
   bool _isWebpVideo = false;
 
   final _playback = StickerPlayback();
 
   /// Keeps the state of the panel, like a recording, when the screen is rotated.
-  final _soundPanelKey = GlobalKey();
+  final _soundPanelKey = GlobalKey<SoundPanelState>();
   late String? _sound = _editsExistingSticker ? widget.pack.stickers[widget.index].sound : widget.sound;
 
   late final _emojis = TextEditingController(
@@ -109,7 +112,7 @@ class _EditPageState extends State<EditPage> {
   @override
   void initState() {
     super.initState();
-    _playback.isRecording.addListener(() => setState(() {}));
+    Listenable.merge([_playback.isRecording, _playback.isTrimming]).addListener(_onSoundPanelChanged);
     final data = widget.editorData == null ? null : _loadEditorData(widget.editorData!);
     if (data != null) {
       _source = File(data.background);
@@ -140,6 +143,10 @@ class _EditPageState extends State<EditPage> {
     } else {
       _loadSound();
     }
+  }
+
+  void _onSoundPanelChanged() {
+    if (mounted) setState(() {});
   }
 
   /// Plays the sound of a new sticker once, so that the user knows that there is one.
@@ -177,8 +184,9 @@ class _EditPageState extends State<EditPage> {
   /// Whether this edits a sticker already in the pack, which can be replaced.
   bool get _editsExistingSticker => !widget.returnResult && widget.index < widget.pack.stickers.length;
 
-  /// Whether the sticker can't be changed now, because it's being exported or its sound is being recorded.
-  bool get _isBusy => _exporting || _playback.isRecording.value;
+  /// Whether the sticker can't be changed now, because it's being exported or its sound is being recorded or
+  /// trimmed.
+  bool get _isBusy => _exporting || _playback.isRecording.value || _playback.isTrimming.value;
 
   /// Tray icons have no sound or emojis, and neither do the stickers imported together.
   bool get _isInPack => !widget.returnResult && widget.index != trayIndex;
@@ -192,6 +200,7 @@ class _EditPageState extends State<EditPage> {
   void dispose() {
     _playback.dispose();
     _emojis.dispose();
+    _encodingProgress.dispose();
     _controller?.dispose();
     super.dispose();
   }
@@ -209,9 +218,10 @@ class _EditPageState extends State<EditPage> {
         if (didPop) {
           return;
         }
-        if (_exporting || _message != null) {
+        if (_exporting) {
           return;
         }
+        if (_soundPanelKey.currentState?.cancel() ?? false) return;
         bool shouldPop = await showDialog<bool>(
               context: context,
               builder: (builderContext) => ConfirmLeaveDialog(),
@@ -566,6 +576,15 @@ class _EditPageState extends State<EditPage> {
                 ),
               ],
             );
+            // Leaves its place to the controls that trim the sound, which have their own button to finish.
+            final bottomBar = AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: _curve,
+              alignment: Alignment.topCenter,
+              child: _playback.isTrimming.value
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(padding: EdgeInsets.only(top: isHorizontal ? 0 : 12), child: doneButton),
+            );
             if (isHorizontal) {
               final double halfWidth = min(constraints.maxHeight - 16, min(500, constraints.maxWidth / 2 - 16));
               return Padding(
@@ -596,7 +615,7 @@ class _EditPageState extends State<EditPage> {
                                   undoButtons,
                                   if (_drawing) SizedBox(height: 12),
                                   soundPanel,
-                                  doneButton,
+                                  bottomBar,
                                 ],
                               ),
                             ),
@@ -623,8 +642,7 @@ class _EditPageState extends State<EditPage> {
                         preview,
                         undoButtons,
                         soundPanel,
-                        SizedBox(height: 12),
-                        doneButton,
+                        bottomBar,
                       ],
                     ),
                   ),
@@ -634,7 +652,7 @@ class _EditPageState extends State<EditPage> {
           }),
         ),
       ),
-      if (_message != null) ...[
+      if (_encoding) ...[
         Positioned.fill(
           child: ModalBarrier(
             dismissible: false,
@@ -661,17 +679,13 @@ class _EditPageState extends State<EditPage> {
                     SizedBox(
                       height: 64,
                       width: 64,
-                      child: CircularProgressIndicator(
-                        year2023: false,
-                        value: _exportProgress,
+                      child: ValueListenableBuilder(
+                        valueListenable: _encodingProgress,
+                        builder: (context, progress, _) => CircularProgressIndicator(
+                          year2023: false,
+                          value: progress,
+                        ),
                       ),
-                    ),
-                    const SizedBox(
-                      height: 12,
-                    ),
-                    Text(
-                      _message ?? "",
-                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),
@@ -735,8 +749,7 @@ class _EditPageState extends State<EditPage> {
           image.dispose();
         }
       } else {
-        if (!context.mounted) return;
-        data = await exportAnimatedSticker(layers, context);
+        data = await exportAnimatedSticker(layers);
       }
       final editorData = EditorData(
         background: _source.path,
@@ -767,18 +780,17 @@ class _EditPageState extends State<EditPage> {
         showDialog(
             context: context,
             builder: (context) {
-              return ErrorDialog(
-                title: AppLocalizations.of(context)!.couldntExportSticker,
-                message: AppLocalizations.of(context)!.errorMessage + e.toString(),
-              );
+              final l10n = AppLocalizations.of(context)!;
+              return e is _StickerTooLargeException
+                  ? ErrorDialog(title: l10n.stickerTooLarge, message: l10n.stickerTooLargeMsg)
+                  : ErrorDialog(title: l10n.couldntExportSticker, message: l10n.errorMessage + e.toString());
             });
       }
     } finally {
       if (mounted) {
         setState(() {
           _exporting = false;
-          _message = null;
-          _exportProgress = null;
+          _encoding = false;
         });
       }
     }
@@ -829,159 +841,70 @@ class _EditPageState extends State<EditPage> {
     }
   }
 
-  Future<Uint8List> exportAnimatedSticker(RenderRepaintBoundary layers, BuildContext context) async {
+  Future<Uint8List> exportAnimatedSticker(RenderRepaintBoundary layers) async {
     if (_isWebpVideo && _layers.isEmpty) {
       final data = await _source.readAsBytes();
-      // Encoded again if WhatsApp wouldn't accept it, which fixes most issues
+      // Encoded again if WhatsApp wouldn't accept it, like those created from GIFs as they aren't compressed as much.
       if ((await validateSticker(data, animated: true)).isEmpty) return data;
-      if (!context.mounted) throw Exception();
     }
     final overlay = await renderSticker(layers);
-    final Uint8List overlayBytes;
+    if (mounted) {
+      _encodingProgress.value = 0;
+      setState(() => _encoding = true);
+    }
+    final Uint8List data;
     try {
-      overlayBytes = await encodeWebp(overlay, const WebPConfig(lossless: true));
+      data = _isWebpVideo ? await _encodeWebpSticker(overlay) : await _encodeVideoSticker(overlay);
     } finally {
       overlay.dispose();
     }
-    final out = File("$mediaCacheDir/overlay_${uid()}.webp");
-    try {
-      await out.writeAsBytes(overlayBytes);
-      if (!context.mounted) throw Exception();
-      return await _encodeAnimatedSticker(out, context);
-    } finally {
-      try {
-        await out.delete();
-      } catch (_) {}
-    }
+    if (data.lengthInBytes > maxStickerBytes) throw const _StickerTooLargeException();
+    return data;
   }
 
-  /// Draws the layers rendered into [out] over the background.
-  Future<Uint8List> _encodeAnimatedSticker(File out, BuildContext context) async {
-    if (_isWebpVideo) {
-      if (context.mounted) {
-        _message = AppLocalizations.of(context)!.firstAttempt;
-        setState(() {});
-      }
-      final result = await GifTranscoder.transcodeWebpWithOverlay(
-        webpPath: _source.path,
-        overlayBytes: await out.readAsBytes(),
-        onProgress: (attempt, attempts, progress) {
-          if (!mounted) return;
-          final l10n = AppLocalizations.of(context)!;
-          setState(() {
-            _message = attempt == 0
-                ? l10n.firstAttempt
-                : attempt == attempts - 1
-                    ? l10n.thirdAttempt
-                    : l10n.secondAttempt;
-            _exportProgress = progress;
-          });
-        },
-      );
-      if (result.lengthInBytes / 1024 > 500) {
-        if (!context.mounted) throw Exception();
-        showDialog(
-          context: context,
-          builder: (context) {
-            return ErrorDialog(
-              title: AppLocalizations.of(context)!.exportWebpFailed,
-              message: AppLocalizations.of(context)!.stickerTooLargeMsg,
-            );
-          },
-        );
-        throw Exception("WebP file too big");
-      }
-      return result;
-    }
-    final service = OverlayAndEncodeService();
-    final output = File("$mediaCacheDir/exported_${uid()}.webp");
-    Stopwatch sw = Stopwatch()..start();
-    Uint8List? data;
-    double quality = 60;
-    int fps = 24;
+  void _onEncodingProgress(double progress) {
+    if (mounted) _encodingProgress.value = progress;
+  }
 
-    for (int attempt = 0; attempt < 3; attempt++) {
-      if (context.mounted) {
-        switch (attempt) {
-          case 0:
-            _message = AppLocalizations.of(context)!.firstAttempt;
-          case 1:
-            _message = AppLocalizations.of(context)!.secondAttempt;
-          case 2:
-            _message = AppLocalizations.of(context)!.thirdAttempt;
-        }
-      }
-      setState(() {});
-      var config = WebPConfig(
-        lossless: false,
-        quality: quality,
-        alphaCompression: 1,
-        method: 4,
-      );
-      await service.start(
-          videoFile: _source.path, overlayFile: out.path, outputFile: output.path, config: config, fps: fps);
-      await for (final update in service.progressStream) {
-        if (update.status == Status.SUCCESS) {
-          break;
-        } else if (update.status == Status.RUNNING) {
-          _exportProgress = update.progress;
-          setState(() {});
-        } else if (update.status == Status.FAILED) {
-          if (context.mounted) {
-            showDialog(
-              context: context,
-              builder: (context) {
-                return ErrorDialog(
-                  title: AppLocalizations.of(context)!.exportWebpFailed,
-                  message: AppLocalizations.of(context)!.exportWebpFailedMsg,
-                );
-              },
-            );
-          }
-        }
-      }
-      print("Exported WebP in ${sw.elapsedMilliseconds}ms");
-      data = await output.readAsBytes();
-      print("Output size: ${data.lengthInBytes / 1024}kiB");
-      if (data.lengthInBytes / 1024 < 500) {
-        break;
-      } else {
-        print("Result is ${data.lengthInBytes / 500 / 1024} times too big");
-        if (data.lengthInBytes / 1024 > 550) {
-          // If the sticker is really too large, the only solution is to drop frames
-          fps = (fps / (data.lengthInBytes / 1024) * 550).round();
-        }
-        quality -= 20;
-        print("New configuration: q=$quality fps=$fps");
-      }
-    }
+  /// Draws [overlay] over the sticker that is the background.
+  Future<Uint8List> _encodeWebpSticker(ui.Image overlay) async {
+    final pixels = await overlay.toByteData(format: ui.ImageByteFormat.rawRgba);
+    return GifTranscoder.fitSticker(
+      await _source.readAsBytes(),
+      overlay: _layers.isEmpty ? null : pixels!.buffer.asUint8List(pixels.offsetInBytes, pixels.lengthInBytes),
+      onProgress: _onEncodingProgress,
+    );
+  }
+
+  /// Draws [overlay] over the video that is the background.
+  Future<Uint8List> _encodeVideoSticker(ui.Image overlay) async {
+    final overlayFile = File("$mediaCacheDir/overlay_${uid()}.webp");
+    final output = File("$mediaCacheDir/exported_${uid()}.webp");
+    final service = OverlayAndEncodeService();
     try {
-      await output.delete();
-    } catch (_) {}
-    data = ensureAnimated(data!);
-    if (data.lengthInBytes / 1024 > 500) {
-      if (!context.mounted) throw Exception();
-      Navigator.of(context).pop();
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(AppLocalizations.of(context)!.stickerTooLarge),
-          content: Text(AppLocalizations.of(context)!.stickerTooLargeMsg),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-              child: Text(
-                AppLocalizations.of(context)!.ok,
-              ),
-            )
-          ],
-        ),
+      await overlayFile.writeAsBytes(await encodeWebp(overlay, const WebPConfig(lossless: true)));
+      await service.start(
+        videoFile: _source.path,
+        overlayFile: overlayFile.path,
+        outputFile: output.path,
+        maxBytes: maxStickerBytes,
       );
-      throw Exception("Sticker too large");
+      await for (final update in service.progressStream) {
+        if (update.status == Status.SUCCESS) break;
+        if (update.status == Status.RUNNING) _onEncodingProgress(update.progress);
+        if (update.status == Status.FAILED || update.status == Status.CANCELLED) {
+          throw Exception("Couldn't encode the video");
+        }
+      }
+      return await output.readAsBytes();
+    } finally {
+      service.dispose();
+      for (final file in [overlayFile, output]) {
+        try {
+          await file.delete();
+        } catch (_) {}
+      }
     }
-    return data;
   }
 
   void onMatrixUpdate(Matrix4 translationDeltaMatrix, Matrix4 scaleDeltaMatrix, Matrix4 rotationDeltaMatrix) {
@@ -1121,4 +1044,8 @@ abstract class EditorLayer extends Widget {
         throw Exception("Unsupported layer type");
     }
   }
+}
+
+class _StickerTooLargeException implements Exception {
+  const _StickerTooLargeException();
 }

@@ -7,10 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/globals.dart';
-import 'package:stickers/src/pages/sound_trim_page.dart';
 import 'package:stickers/src/sound/sound_player.dart';
 import 'package:stickers/src/sound/sound_service.dart';
 import 'package:stickers/src/sound/sticker_playback.dart';
+import 'package:stickers/src/widgets/sound_trimmer.dart';
 import 'package:stickers/src/widgets/sticker_sound.dart';
 import 'package:stickers/src/widgets/waveform.dart';
 import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
@@ -18,6 +18,9 @@ import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
 enum _Step {
   /// Shows the sound, or the ways to add one.
   idle,
+
+  /// Lets the user choose a part of a file.
+  trimming,
 
   countdown,
   recording,
@@ -45,17 +48,23 @@ class SoundPanel extends StatefulWidget {
   final bool isEnabled;
 
   @override
-  State<SoundPanel> createState() => _SoundPanelState();
+  State<SoundPanel> createState() => SoundPanelState();
 }
 
-class _SoundPanelState extends State<SoundPanel> {
+class SoundPanelState extends State<SoundPanel> {
   /// Longer than a sound, so that the best part can be chosen afterwards.
   static const _maxFreeDuration = Duration(seconds: 30);
+
+  /// How long each number of the countdown is shown.
+  static const _countdownInterval = Duration(milliseconds: 600);
 
   var _step = _Step.idle;
   bool _needsUpdate = false;
 
   SoundRecording? _recording;
+
+  /// The file being trimmed. Completes with the sound made from it, or null if it was cancelled.
+  ({String path, Duration duration, Completer<String?> sound})? _trimmed;
 
   /// When the sound must start, by the clock of [StickerPlayback.now].
   Duration _startedAt = Duration.zero;
@@ -90,7 +99,21 @@ class _SoundPanelState extends State<SoundPanel> {
     _lifecycle.dispose();
     _limit?.cancel();
     _recording?.cancel();
+    _finishTrimming(null);
     super.dispose();
+  }
+
+  /// Stops adding a sound, if that is being done and can still be stopped. Returns whether it was.
+  bool cancel() {
+    switch (_step) {
+      case _Step.trimming:
+        _finishTrimming(null);
+      case _Step.countdown || _Step.recording:
+        _cancel();
+      case _Step.idle || _Step.encoding:
+        return false;
+    }
+    return true;
   }
 
   void _setStep(_Step step) {
@@ -121,13 +144,26 @@ class _SoundPanelState extends State<SoundPanel> {
       final duration = await SoundService.duration(path);
       if (!mounted) return;
       if (duration == null) return await _showError(AppLocalizations.of(context)!.noSoundInFile);
-      final sound = await Navigator.of(context).push<String>(
-        MaterialPageRoute(builder: (_) => SoundTrimPage(path: path, duration: duration)),
-      );
-      if (sound != null && mounted) await widget.onChanged(sound);
+      final trimmed = _trimmed = (path: path, duration: duration, sound: Completer());
+      SoundTrimmer.start(_playback, path, duration);
+      _setStep(_Step.trimming);
+      final sound = await trimmed.sound.future;
+      if (!mounted) return;
+      _trimmed = null;
+      _setStep(_Step.idle);
+      if (sound == null) {
+        await _playback.setSound(widget.sound);
+      } else {
+        await widget.onChanged(sound);
+      }
     } finally {
       await _delete(path);
     }
+  }
+
+  void _finishTrimming(String? sound) {
+    final completer = _trimmed?.sound;
+    if (completer != null && !completer.isCompleted) completer.complete(sound);
   }
 
   static Future<void> _delete(String path) async {
@@ -155,7 +191,7 @@ class _SoundPanelState extends State<SoundPanel> {
     );
     for (var count = settings.recordingCountdown.value; count > 0; count--) {
       _playback.countdown.value = count;
-      await Future.delayed(const Duration(seconds: 1));
+      await Future.delayed(_countdownInterval);
       if (!mounted || recording != _recording) return;
     }
     await recording.started;
@@ -234,6 +270,13 @@ class _SoundPanelState extends State<SoundPanel> {
         onRemove: widget.isEnabled ? () => widget.onChanged(null) : null,
       ),
       _Step.idle => _buildSources(l10n),
+      _Step.trimming => SoundTrimmer(
+        key: ValueKey(_trimmed!.path),
+        playback: _playback,
+        path: _trimmed!.path,
+        duration: _trimmed!.duration,
+        onFinished: _finishTrimming,
+      ),
       _ => _buildRecorder(l10n, theme),
     };
     return Column(

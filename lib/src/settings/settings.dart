@@ -58,7 +58,7 @@ class Settings {
   /// Whether animated stickers play in packs and lists of them, and not just when they are opened.
   late final animateStickers = _bool("animateStickers", true);
 
-  /// The seconds before a recording starts. Zero to start right away.
+  /// What the countdown before a recording starts from. Zero to start right away.
   late final recordingCountdown = _int("recordingCountdown", 3);
 
   /// How many milliseconds later than expected sounds are recorded. It's compensated for animated stickers.

@@ -5,9 +5,12 @@ import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/util.dart';
 
 class CreatePackDialog extends StatefulWidget {
-  CreatePackDialog(this.packs, {super.key});
+  const CreatePackDialog(this.packs, {super.key, this.animated = false});
 
   final List<StickerPack> packs;
+
+  /// The type of pack that is selected at first.
+  final bool animated;
 
   @override
   State<CreatePackDialog> createState() => _CreatePackDialogState();
@@ -20,7 +23,7 @@ class _CreatePackDialogState extends State<CreatePackDialog> {
 
   final _formKey = GlobalKey<FormState>();
 
-  bool _animated = false;
+  late bool _animated = widget.animated;
 
   @override
   Widget build(BuildContext context) {

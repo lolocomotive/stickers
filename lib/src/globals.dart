@@ -6,6 +6,10 @@ import 'package:stickers/src/settings/settings.dart';
 
 const String localizationUnavailable = "Localization unavailable";
 const double defaultBorderRadius = 10;
+
+/// The page of this app, which WhatsApp links to from the packs.
+const String playStoreUrl = "https://play.google.com/store/apps/details?id=de.loicezt.stickers";
+
 late String dataDir;
 late String tempDir;
 late String packsDir;

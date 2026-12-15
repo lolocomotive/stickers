@@ -141,6 +141,7 @@ class OverlayGL : SurfaceTexture.OnFrameAvailableListener {
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
     }
 
+    /** Reads the last frame as premultiplied RGBA. */
     fun readPixels(buffer: ByteBuffer) {
         buffer.order(ByteOrder.nativeOrder())
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboHandle)
@@ -180,7 +181,10 @@ class OverlayGL : SurfaceTexture.OnFrameAvailableListener {
     private fun drawOverlay(bitmap: Bitmap) {
         GLES20.glUseProgram(overlayProgramHandle)
         GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        // The result is premultiplied, and stays opaque where the video is.
+        GLES20.glBlendFuncSeparate(
+            GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA
+        )
 
         GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTextureHandle)

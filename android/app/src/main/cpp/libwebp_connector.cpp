@@ -7,29 +7,15 @@
 // libwebp headers
 #include "src/webp/encode.h"
 #include "src/webp/mux.h"
-#include "src/webp/encode.h"
-#include "src/webp/mux.h"
 #include "src/webp/decode.h"
 #include "src/webp/demux.h"
 #include "draw_fitted.h"
+#include "sticker_encoder.h"
 
 // Define a logging tag
 #define LOG_TAG "NativeEncoder"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
-
-// This struct will hold our encoder's state
-struct EncoderState {
-    WebPAnimEncoder *anim_encoder = nullptr;
-    WebPConfig config;
-    int frame_width = 0;
-    int frame_height = 0;
-};
-
-// Use a static pointer to hold the state across JNI calls.
-// In a more complex app, you might pass a pointer back to Kotlin as a long.
-static EncoderState *state = nullptr;
-
 
 /**
  * Fills [config] from a Kotlin WebPConfig. Null fields keep the libwebp defaults.
@@ -237,97 +223,43 @@ Java_de_loicezt_stickers_video_LibWebP_nativeDecode(
     return JNI_TRUE;
 }
 
-JNIEXPORT jboolean JNICALL
-Java_de_loicezt_stickers_video_LibWebP_nativeInitEncoder(
-        JNIEnv *env,
-        jobject /* this */,
-        jint width,
-        jint height,
-        jobject configJava) {
-
-    if (state != nullptr) {
-        LOGE("Encoder already initialized. Please release it first.");
-        return JNI_FALSE;
-    }
-
-    state = new EncoderState();
-    state->frame_width = width;
-    state->frame_height = height;
-
-    if (!loadConfig(env, configJava, &state->config)) {
-        delete state;
-        state = nullptr;
-        return JNI_FALSE;
-    }
-
-    // 2. Setup the animation encoder
-    WebPAnimEncoderOptions anim_options;
-    anim_options.verbose = 1;
-    WebPAnimEncoderOptionsInit(&anim_options);
-    state->anim_encoder = WebPAnimEncoderNew(width, height, &anim_options);
-    if (state->anim_encoder == nullptr) {
-        LOGE("Failed to create new WebPAnimEncoder.");
-        delete state;
-        state = nullptr;
-        return JNI_FALSE;
-    }
-
-    LOGI("Native encoder initialized successfully for %dx%d.", width, height);
-    return JNI_TRUE;
+JNIEXPORT jlong JNICALL
+Java_de_loicezt_stickers_video_LibWebP_nativeNewEncoder(JNIEnv *, jobject) {
+    return reinterpret_cast<jlong>(new StickerEncoder());
 }
 
+/** Adds a frame of 512x512 premultiplied RGBA pixels, shown from [timeMs]. */
+JNIEXPORT void JNICALL
+Java_de_loicezt_stickers_video_LibWebP_nativeAddFrame(
+        JNIEnv *env, jobject, jlong encoder, jobject pixels, jint timeMs) {
+    const auto *rgba = static_cast<const uint8_t *>(env->GetDirectBufferAddress(pixels));
+    if (rgba == nullptr || env->GetDirectBufferCapacity(pixels) < kStickerSize * kStickerSize * 4) {
+        LOGE("nativeAddFrame: Invalid pixel buffer.");
+        return;
+    }
+    reinterpret_cast<StickerEncoder *>(encoder)->add(rgba, timeMs);
+}
+
+/** [state] is a direct buffer with a TaskState. */
+JNIEXPORT jbyteArray JNICALL
+Java_de_loicezt_stickers_video_LibWebP_nativeEncode(
+        JNIEnv *env, jobject, jlong encoder, jint maxBytes, jobject state) {
+    auto *task = static_cast<TaskState *>(env->GetDirectBufferAddress(state));
+    const auto webp = reinterpret_cast<StickerEncoder *>(encoder)->encode(-1, maxBytes, task);
+    if (webp.empty()) return nullptr;
+    jbyteArray result = env->NewByteArray(static_cast<jsize>(webp.size()));
+    if (result != nullptr) {
+        env->SetByteArrayRegion(result, 0, static_cast<jsize>(webp.size()),
+                                reinterpret_cast<const jbyte *>(webp.data()));
+    }
+    return result;
+}
 
 JNIEXPORT void JNICALL
-Java_de_loicezt_stickers_video_LibWebP_nativeAddFrameYuv(
-        JNIEnv *env,
-        jobject /* this */,
-        jobject y_buffer, jint y_stride,
-        jobject u_buffer, jint u_stride,
-        jobject v_buffer, jint v_stride,
-        jint timestamp_ms) {
-
-    if (state == nullptr || state->anim_encoder == nullptr) {
-        LOGE("Cannot add frame. Encoder not initialized.");
-        return;
-    }
-
-    // Get direct pointers to the pixel data for each plane
-    auto *y_pixels = static_cast<uint8_t *>(env->GetDirectBufferAddress(y_buffer));
-    auto *u_pixels = static_cast<uint8_t *>(env->GetDirectBufferAddress(u_buffer));
-    auto *v_pixels = static_cast<uint8_t *>(env->GetDirectBufferAddress(v_buffer));
-
-    if (y_pixels == nullptr || u_pixels == nullptr || v_pixels == nullptr) {
-        LOGE("Failed to get direct buffer address for one or more planes.");
-        return;
-    }
-
-    // --- KEY CHANGE: Manually set up the YUV picture from the planes ---
-    WebPPicture pic;
-    if (!WebPPictureInit(&pic)) {
-        LOGE("Failed to init WebPPicture");
-        return;
-    }
-    pic.width = state->frame_width;
-    pic.height = state->frame_height;
-    pic.use_argb = 0; // We are providing YUV data
-
-    // Set pointers to the Y, U, and V planes
-    pic.y = y_pixels;
-    pic.u = u_pixels;
-    pic.v = v_pixels;
-
-    // Set the stride for each plane
-    pic.y_stride = y_stride;
-    pic.uv_stride = u_stride; // For YUV420, U and V strides are the same
-
-    // 4. Add the YUV picture to the animation encoder
-    if (!WebPAnimEncoderAdd(state->anim_encoder, &pic, timestamp_ms, &state->config)) {
-        LOGE("Failed to add YUV frame to WebPAnimEncoder at timestamp %d", timestamp_ms);
-    }
-
-    // WebPPictureFree(&pic) is NOT needed here because we didn't allocate memory with it.
-    // The memory is owned by the MediaCodec Image, which we closed in Kotlin.
+Java_de_loicezt_stickers_video_LibWebP_nativeDeleteEncoder(JNIEnv *, jobject, jlong encoder) {
+    delete reinterpret_cast<StickerEncoder *>(encoder);
 }
+
 const char *getWebPErrorString(int error_code) {
     switch (error_code) {
         case VP8_ENC_OK:
@@ -357,122 +289,6 @@ const char *getWebPErrorString(int error_code) {
     }
 }
 
-// --- NEW: Helper function to log the entire WebPConfig struct ---
-void logWebPConfig(const WebPConfig *config) {
-    LOGI("--- WebPConfig State ---");
-    LOGI("  lossless: %d", config->lossless);
-    LOGI("  quality: %.1f", config->quality);
-    LOGI("  method: %d", config->method);
-    LOGI("  image_hint: %d", config->image_hint);
-    LOGI("  target_size: %d", config->target_size);
-    LOGI("  target_PSNR: %.1f", config->target_PSNR);
-    LOGI("  segments: %d", config->segments);
-    LOGI("  sns_strength: %d", config->sns_strength);
-    LOGI("  filter_strength: %d", config->filter_strength);
-    LOGI("  filter_sharpness: %d", config->filter_sharpness);
-    LOGI("  filter_type: %d", config->filter_type);
-    LOGI("  autofilter: %d", config->autofilter);
-    LOGI("  alpha_compression: %d", config->alpha_compression);
-    LOGI("  alpha_filtering: %d", config->alpha_filtering);
-    LOGI("  alpha_quality: %d", config->alpha_quality);
-    LOGI("  pass: %d", config->pass);
-    LOGI("  show_compressed: %d", config->show_compressed);
-    LOGI("  preprocessing: %d", config->preprocessing);
-    LOGI("  partitions: %d", config->partitions);
-    LOGI("  partition_limit: %d", config->partition_limit);
-    LOGI("  emulate_jpeg_size: %d", config->emulate_jpeg_size);
-    LOGI("  thread_level: %d", config->thread_level);
-    LOGI("  low_memory: %d", config->low_memory);
-    LOGI("  near_lossless: %d", config->near_lossless);
-    LOGI("  exact: %d", config->exact);
-    LOGI("  use_sharp_yuv: %d", config->use_sharp_yuv);
-    LOGI("  qmin: %d", config->qmin);
-    LOGI("  qmax: %d", config->qmax);
-    LOGI("------------------------");
-}
-JNIEXPORT void JNICALL
-Java_de_loicezt_stickers_video_LibWebP_nativeAddFrame(
-        JNIEnv *env,
-        jobject /* this */,
-        jobject frameBuffer,
-        jint timestampMs) {
-
-    if (state == nullptr || state->anim_encoder == nullptr) {
-        LOGE("Cannot add frame. Encoder not initialized.");
-        return;
-    }
-
-    // Get a direct pointer to the pixel data from the Java ByteBuffer
-    auto *pixels = static_cast<uint8_t *>(env->GetDirectBufferAddress(frameBuffer));
-    if (pixels == nullptr) {
-        LOGE("Failed to get direct buffer address.");
-        return;
-    }
-
-    // 3. Create a WebPPicture and import the pixels
-    WebPPicture pic;
-    if (!WebPPictureInit(&pic)) {
-        LOGE("Failed to init WebPPicture");
-        return;
-    }
-    pic.width = state->frame_width;
-    pic.height = state->frame_height;
-    pic.use_argb = 1; // We are providing RGBA data
-
-    // Import the RGBA data. The stride is the number of bytes per row.
-    WebPPictureImportRGBA(&pic, pixels, state->frame_width * 4);
-
-    // 4. Add the picture to the animation encoder
-    //logWebPConfig(&state->config);
-    if (!WebPAnimEncoderAdd(state->anim_encoder, &pic, timestampMs, &state->config)) {
-        const char *error_string = getWebPErrorString(pic.error_code);
-        LOGE("Failed to add frame to WebPAnimEncoder at timestamp %d. Error: %s (%d)",
-             timestampMs, error_string, pic.error_code);
-    } else {
-        LOGI("Added frame at Timestamp %d", timestampMs);
-    }
-
-    WebPPictureFree(&pic); // Free the picture memory
-}
-
-JNIEXPORT jbyteArray JNICALL
-Java_de_loicezt_stickers_video_LibWebP_nativeReleaseEncoder(
-        JNIEnv *env,
-        jobject /* this */) {
-
-
-    if (state == nullptr) { /* ... error handling ... */ return nullptr; }
-
-    // Assemble the animation
-    WebPAnimEncoderAdd(state->anim_encoder, nullptr, 0, nullptr);
-    WebPData webp_data;
-    WebPDataInit(&webp_data);
-    if (!WebPAnimEncoderAssemble(state->anim_encoder, &webp_data)) {
-        LOGE("Failed to assemble final WebP animation.");
-        WebPAnimEncoderDelete(state->anim_encoder);
-        delete state;
-        state = nullptr;
-        return nullptr;
-    }
-
-    LOGI("Successfully assembled WebP data. Size: %zu bytes", webp_data.size);
-
-    // --- NEW: Create a Java byte array and copy the data into it ---
-    jbyteArray byteArray = env->NewByteArray(webp_data.size);
-    void *temp = env->GetPrimitiveArrayCritical(byteArray, nullptr);
-    memcpy(temp, webp_data.bytes, webp_data.size);
-    env->ReleasePrimitiveArrayCritical(byteArray, temp, 0);
-    // --- End of new code ---
-
-    // Cleanup
-    WebPDataClear(&webp_data);
-    WebPAnimEncoderDelete(state->anim_encoder);
-    delete state;
-    state = nullptr;
-
-    LOGI("Native encoder released.");
-    return byteArray; // Return the raw data to Kotlin
-}
 
 /**
  * Encodes a single straight-alpha RGBA image to a still WebP.

@@ -4,23 +4,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart' show RangeValues;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:stickers/src/video/gif_frames.dart';
 import 'package:stickers/src/video/gif_transcoder.dart';
 import 'package:stickers/src/video/trim_limit.dart';
+import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
 
-/// Frame durations of an animated WebP.
-List<int> frameDurations(Uint8List webp) {
-  final data = ByteData.sublistView(webp);
-  final durations = <int>[];
-  for (int pos = 12; pos + 8 <= webp.length;) {
-    final size = data.getUint32(pos + 4, Endian.little);
-    if (String.fromCharCodes(webp, pos, pos + 4) == "ANMF") {
-      durations.add(data.getUint32(pos + 8 + 12, Endian.little) & 0xffffff);
-    }
-    pos += 8 + size + (size & 1);
-  }
-  return durations;
-}
+import 'native.dart';
 
 void main() {
   group("trim range", () {
@@ -47,27 +35,43 @@ void main() {
     setUp(() => dir = Directory.systemTemp.createTempSync("gif_test"));
     tearDown(() => dir.deleteSync(recursive: true));
 
-    Future<int> transcodedDuration(int frames, int frameMs, {double speed = 1}) async {
+    /// The duration of a sticker made from a GIF of [frames], as it's saved and as it's given to WhatsApp.
+    Future<int> stickerDuration(int frames, int frameMs, {double speed = 1, Duration start = Duration.zero}) async {
       final gif = img.Image(width: 8, height: 8, frameDuration: frameMs);
       for (int i = 1; i < frames; i++) {
-        gif.addFrame(img.Image(width: 8, height: 8, frameDuration: frameMs)..clear(img.ColorRgb8(i * 10, 0, 0)));
+        gif.addFrame(img.Image(width: 8, height: 8, frameDuration: frameMs)..clear(img.ColorRgb8(i * 20, 0, 0)));
       }
       final file = File("${dir.path}/a.gif")..writeAsBytesSync(img.encodeGif(gif));
-      final webp = await GifTranscoder.transcodeToWebP(gifPath: file.path, speed: speed);
-      return frameDurations(webp).reduce((a, b) => a + b);
+      final info = await GifTranscoder.inspect(file.path);
+      expect(info!.duration.inMilliseconds, frames * frameMs);
+      final sticker = await GifTranscoder.createSticker(file.path, speed: speed, start: start, end: info.duration);
+      final duration = WebpInfo.parse(sticker).totalDuration;
+      final fitted = await GifTranscoder.fitSticker(sticker);
+      expect(await validateSticker(fitted, animated: true), isEmpty);
+      expect(WebpInfo.parse(fitted).totalDuration, duration);
+      return duration;
     }
 
     test("are cut at 10 seconds", () async {
-      expect(await transcodedDuration(8, 1500), 10000);
-      expect(await transcodedDuration(8, 1500, speed: 0.5), 10000);
+      expect(await stickerDuration(8, 1500), 10000);
+      expect(await stickerDuration(8, 1500, speed: 0.5), 10000);
     });
 
     test("keep their duration when shorter", () async {
-      expect(await transcodedDuration(4, 500), 2000);
-      expect(await transcodedDuration(8, 1500, speed: 2), 6000);
+      expect(await stickerDuration(4, 500), 2000);
+      expect(await stickerDuration(8, 1500, speed: 2), 6000);
     });
 
-    test("keep what doesn't change from one frame to the next", () {
+    test("start within a frame", () async {
+      expect(await stickerDuration(4, 500, start: const Duration(milliseconds: 700)), 1300);
+    });
+
+    test("are animated even if nothing moves", () async {
+      // The duration that the encoder gives to a single frame.
+      expect(await stickerDuration(1, 800), 800);
+    });
+
+    test("keep what doesn't change from one frame to the next", () async {
       const black = [0, 0, 0], white = [255, 255, 255], red = [255, 0, 0];
       final gif = Uint8List.fromList([
         ..."GIF89a".codeUnits, 2, 0, 2, 0, 0, 0, 0,
@@ -76,16 +80,29 @@ void main() {
         ..._gifFrame([white, black], [0, 1, 1, 1], transparent: 1),
         0x3b,
       ]);
+      final path = "${dir.path}/b.gif";
+      File(path).writeAsBytesSync(gif);
+      final (width, height, thumbnails) = await GifTranscoder.thumbnails(path, 2, 2);
+      expect((width, height), (2, 2));
       final frames = [
-        for (final frame in GifFrames.parse(gif)!)
-          [for (final pixel in frame) [pixel.r, pixel.g, pixel.b, pixel.a]],
+        for (final pixels in thumbnails) [for (int i = 0; i < 16; i += 4) pixels.sublist(i, i + 4)],
       ];
       expect(frames, [
         [[...black, 255], [...black, 255], [...black, 255], [...red, 255]],
         [[...white, 255], [...black, 255], [...black, 255], [...red, 255]],
       ]);
     });
-  });
+
+    test("can be damaged", () async {
+      final path = "${dir.path}/c.gif";
+      File(path).writeAsBytesSync([..."GIF89a".codeUnits, 2, 0, 2, 0, 0, 0, 0, 0x2c, 1]);
+      expect(await GifTranscoder.inspect(path), isNull);
+      await expectLater(
+        GifTranscoder.createSticker(path, end: const Duration(seconds: 1)),
+        throwsFormatException,
+      );
+    });
+  }, skip: skipWithoutNativeLibrary);
 }
 
 /// A frame of 2x2 [pixels], which are indices of [colors].

@@ -91,6 +91,7 @@ class _StickerThumbnailState extends State<StickerThumbnail> {
 }
 
 /// Plays the preview of the animated sticker [file] (see [StickerPreviews]), or shows its first frame until it exists.
+/// If playing is turned off in the settings, it only shows the first frame of the sticker itself.
 ///
 /// Only plays while it is in view and the page isn't covered by another page or a dialog.
 class AnimatedSticker extends StatefulWidget {
@@ -120,15 +121,26 @@ class AnimatedStickerState extends State<AnimatedSticker> {
   @override
   void initState() {
     super.initState();
-    _preview = StickerPreviews.of(widget.file.path);
+    _preview = _findPreview();
     player = AnimatedSticker.createPlayer((_preview ?? widget.file).path);
     _canPlay = _preview != null;
     if (!_canPlay) _createPreview();
     settings.animateStickers.addListener(_onSettingChanged);
   }
 
-  void _onSettingChanged() {
+  /// Previews are only needed to play.
+  File? _findPreview() => settings.animateStickers.value ? StickerPreviews.of(widget.file.path) : null;
+
+  /// Shows the preview if it must be used and exists, or the sticker itself.
+  void _reopen() {
+    _preview = _findPreview();
+    _canPlay = _preview != null;
+    player.open((_preview ?? widget.file).path);
     if (!_canPlay) _createPreview();
+  }
+
+  void _onSettingChanged() {
+    _reopen();
     _scheduleCheck();
     WidgetsBinding.instance.ensureVisualUpdate();
   }
@@ -157,12 +169,7 @@ class AnimatedStickerState extends State<AnimatedSticker> {
   void didUpdateWidget(AnimatedSticker oldWidget) {
     super.didUpdateWidget(oldWidget);
     // The file was overwritten, which removes its preview.
-    if (StickerPreviews.of(widget.file.path)?.path != _preview?.path) {
-      _preview = null;
-      _canPlay = false;
-      player.open(widget.file.path);
-      _createPreview();
-    }
+    if (_findPreview()?.path != _preview?.path) _reopen();
     _scheduleCheck();
   }
 
@@ -217,7 +224,7 @@ class AnimatedStickerState extends State<AnimatedSticker> {
     if (!settings.animateStickers.value) return;
     final path = widget.file.path;
     final preview = await StickerPreviews.create(path);
-    if (!mounted || widget.file.path != path || _canPlay) return;
+    if (!mounted || widget.file.path != path || _canPlay || !settings.animateStickers.value) return;
     _preview = preview;
     _canPlay = true;
     if (preview != null) player.open(preview.path);

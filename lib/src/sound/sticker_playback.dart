@@ -25,17 +25,24 @@ enum _State {
 /// Notifies its listeners on every frame while the sound plays. The animation is either a [video], or drawn by a
 /// StickerView, which follows [animationTime].
 class StickerPlayback extends ChangeNotifier {
-  /// The seconds left until the recording starts.
+  /// What is left of the countdown until the recording starts.
   final countdown = ValueNotifier<int?>(null);
 
   /// Whether a sound is being recorded, or about to be.
   final isRecording = ValueNotifier<bool>(false);
+
+  /// Whether the user is choosing a part of a file as the new sound. See [startTrimming].
+  ValueListenable<bool> get isTrimming => _isTrimming;
+  final _isTrimming = ValueNotifier<bool>(false);
 
   VideoPlayerController? _video;
   Duration _animationDuration = Duration.zero;
 
   String? _soundPath;
   SoundPlayer? _sound;
+
+  /// Where the sound starts in its file, which is only a part of it while trimming.
+  Duration _soundStart = Duration.zero;
   Duration _soundDuration = Duration.zero;
   SoundWaveform _waveform = SoundWaveform.empty;
   StreamSubscription<SoundWaveform>? _waveformSubscription;
@@ -81,7 +88,7 @@ class StickerPlayback extends ChangeNotifier {
   /// The time since the animation started for the first time, so it's more than its duration once it's repeated.
   Duration get animationTime => _time;
 
-  Duration get _time => _followsSound ? _sound!.position : _base + _clock.elapsed;
+  Duration get _time => _followsSound ? _sound!.position - _soundStart : _base + _clock.elapsed;
 
   void _setTime(Duration time, {required bool isMoving}) {
     _followsSound = false;
@@ -110,27 +117,56 @@ class StickerPlayback extends ChangeNotifier {
   /// Changes the sound, and plays it if [play] is set.
   Future<void> setSound(String? path, {bool play = false}) async {
     if (path == _soundPath) return;
-    stop();
+    _removeSound();
+    if (path == null) return;
     _soundPath = path;
+
+    final duration = await SoundService.duration(path);
+    if (_isDisposed || path != _soundPath || duration == null) return;
+    _loadSound(path, Duration.zero, duration);
+    if (play) this.play();
+  }
+
+  /// Plays the part of the file at [path] from [start] to [end] in a loop, in place of the sound, until that is set
+  /// again with [setSound].
+  void startTrimming(String path, Duration start, Duration end) {
+    _removeSound();
+    _soundPath = path;
+    _isTrimming.value = true;
+    _loadSound(path, start, end);
+    play();
+  }
+
+  /// Changes the part of the file that is played. Must be called while paused.
+  void setTrimRange(Duration start, Duration end) {
+    _soundStart = start;
+    _soundDuration = end - start;
+    _sound?.setRange(start, end);
+    notifyListeners();
+  }
+
+  void _removeSound() {
+    stop();
+    _isTrimming.value = false;
+    _soundPath = null;
     _sound?.dispose();
     _sound = null;
-    _soundDuration = Duration.zero;
+    _soundStart = _soundDuration = Duration.zero;
     _waveform = SoundWaveform.empty;
     _waveformSubscription?.cancel();
     _waveformSubscription = null;
     notifyListeners();
-    if (path == null) return;
+  }
 
-    final duration = await SoundService.duration(path);
-    if (_isDisposed || path != _soundPath || duration == null) return;
-    _soundDuration = duration;
-    _sound = SoundPlayer(path, end: duration, onFinished: _onSoundFinished);
+  void _loadSound(String path, Duration start, Duration end) {
+    _soundStart = start;
+    _soundDuration = end - start;
+    _sound = SoundPlayer(path, end: end, onFinished: _onSoundFinished)..setRange(start, end);
     _waveformSubscription = SoundService.waveform(path).listen((waveform) {
       _waveform = waveform;
       notifyListeners();
     }, onError: (e) => debugPrint("Couldn't load waveform: $e"));
     notifyListeners();
-    if (play) this.play();
   }
 
   /// Plays both from [from], from where they were paused, or from the start.
@@ -150,10 +186,11 @@ class StickerPlayback extends ChangeNotifier {
     final sound = _sound;
     if (sound != null && start < _soundDuration) {
       _followsSound = true;
-      await sound.play(from: start);
+      final target = _soundStart + start;
+      await sound.play(from: target);
       // It takes a moment until it can be heard.
       for (var i = 0; i < 25 && call == _call; i++) {
-        if ((await sound.exactPosition ?? start) > start) break;
+        if ((await sound.exactPosition ?? target) > target) break;
         await Future.delayed(const Duration(milliseconds: 10));
       }
       if (call != _call) return;
@@ -175,7 +212,7 @@ class StickerPlayback extends ChangeNotifier {
     if (now - askedAt > const Duration(milliseconds: 60)) return;
     final length = _animationDuration.inMicroseconds;
     if (length == 0) return;
-    var behind = (soundPosition - position).inMicroseconds % length;
+    var behind = (soundPosition - _soundStart - position).inMicroseconds % length;
     // The video may be in the next or the previous repetition.
     if (behind > length / 2) behind -= length;
     final isInSync = behind.abs() < 25000;
@@ -267,7 +304,7 @@ class StickerPlayback extends ChangeNotifier {
 
   void _onTick() {
     if (_time >= duration) {
-      stop();
+      _isTrimming.value && !(_sound?.hasFailed ?? true) ? play(from: Duration.zero) : stop();
     } else {
       notifyListeners();
     }
@@ -305,6 +342,7 @@ class StickerPlayback extends ChangeNotifier {
     _sound?.dispose();
     countdown.dispose();
     isRecording.dispose();
+    _isTrimming.dispose();
     super.dispose();
   }
 }

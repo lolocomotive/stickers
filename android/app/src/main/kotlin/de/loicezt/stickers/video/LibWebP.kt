@@ -102,40 +102,24 @@ class LibWebP {
      */
     external fun nativeDecode(data: ByteArray, outBuffer: ByteBuffer, stride: Int): Boolean
 
-
-    external fun nativeAddFrameYuv(
-        yBuffer: ByteBuffer,
-        yStride: Int,
-        uBuffer: ByteBuffer,
-        uStride: Int,
-        vBuffer: ByteBuffer,
-        vStride: Int,
-        timestampMs: Int
-    )
+    /** Returns an encoder for a sticker, which must be given to [nativeDeleteEncoder]. See sticker_encoder.h. */
+    external fun nativeNewEncoder(): Long
 
     /**
-     * Initializes the WebP encoder with output settings.
-     * @param path The full path to the output .webp file.
-     * @param width The width of the frames.
-     * @param height The height of the frames.
-     * @return True if initialization was successful.
+     * Adds a frame.
+     * @param pixels A direct ByteBuffer containing 512x512 premultiplied RGBA pixels.
+     * @param timeMs When the frame is shown, in milliseconds. The first one must be at 0.
      */
-    external fun nativeInitEncoder(
-        width: Int, height: Int, config: WebPConfig
-    ): Boolean
+    external fun nativeAddFrame(encoder: Long, pixels: ByteBuffer, timeMs: Int)
 
     /**
-     * Adds a single RGBA frame to the WebP animation.
-     * @param frameBuffer A direct ByteBuffer containing the RGBA pixel data.
-     * @param timestampMs The timestamp for this frame in milliseconds.
+     * Encodes the frames once, with the best frame rate and quality that fit in [maxBytes].
+     * @param state A direct ByteBuffer of two integers: the progress from 0 to 1000, and 1 to cancel.
+     * @return The WebP bytes, or null on failure or when cancelled.
      */
-    external fun nativeAddFrame(frameBuffer: ByteBuffer, timestampMs: Int)
+    external fun nativeEncode(encoder: Long, maxBytes: Int, state: ByteBuffer): ByteArray?
 
-    /**
-     * Finalizes the WebP file, writes it to disk, and cleans up resources.
-     * @return The path to the output file if successful, otherwise null.
-     */
-    external fun nativeReleaseEncoder(): ByteArray?
+    external fun nativeDeleteEncoder(encoder: Long)
 
     /**
      * Encodes a single straight-alpha RGBA image to a still WebP.

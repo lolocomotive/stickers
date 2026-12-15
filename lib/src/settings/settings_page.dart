@@ -185,7 +185,7 @@ class SettingsPage extends StatelessWidget {
             setting: settings.recordingCountdown,
             items: {
               0: AppLocalizations.of(context)!.off,
-              for (final seconds in [1, 2, 3, 5]) seconds: "$seconds s",
+              for (final count in [1, 2, 3, 5]) count: "$count",
             },
           ),
           ListTile(
@@ -278,38 +278,48 @@ class _DropdownTile<T> extends StatelessWidget {
     final values = items.keys.toList();
     return ListTile(
       leading: Icon(icon),
-      // Wrap moves the dropdown below the title when both don't fit on one line.
-      title: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 16,
-        runSpacing: 8,
+      title: Row(
         children: [
-          Text(title),
+          Expanded(child: Text(title)),
+          const SizedBox(width: 16),
           Container(
+            // Leaves enough space for the title.
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width / 2),
             padding: const EdgeInsets.only(left: 16, right: 8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               color: ElevationOverlay.applySurfaceTint(colors.surface, colors.primary, 2),
             ),
-            child: DropdownButton<int>(
-              borderRadius: BorderRadius.circular(16),
-              dropdownColor: ElevationOverlay.applySurfaceTint(colors.surface, colors.primary, 4),
-              underline: Container(),
-              value: values.indexOf(setting.value),
-              items: [
-                for (final (i, label) in items.values.indexed)
-                  DropdownMenuItem(
-                    value: i,
-                    child: Padding(
+            // Only as wide as needed, and shortens the value if that is too much.
+            child: IntrinsicWidth(
+              child: DropdownButton<int>(
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(16),
+                dropdownColor: ElevationOverlay.applySurfaceTint(colors.surface, colors.primary, 4),
+                underline: Container(),
+                value: values.indexOf(setting.value),
+                selectedItemBuilder: (context) => [
+                  for (final label in items.values)
+                    Container(
+                      alignment: AlignmentDirectional.centerStart,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(label),
+                      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
-                  ),
-              ],
-              onChanged: (i) {
-                if (i != null) setting.value = values[i];
-              },
+                ],
+                items: [
+                  for (final (i, label) in items.values.indexed)
+                    DropdownMenuItem(
+                      value: i,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(label),
+                      ),
+                    ),
+                ],
+                onChanged: (i) {
+                  if (i != null) setting.value = values[i];
+                },
+              ),
             ),
           ),
         ],

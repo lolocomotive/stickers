@@ -42,6 +42,7 @@ class StickerPack {
       publisher: author,
       trayImageFileName: WhatsappStickerImage.fromFile(whatsappTrayPath),
       imageDataVersion: imageDataVersion,
+      androidPlayStoreLink: playStoreUrl,
       publisherWebsite: publisherWebsite,
       privacyPolicyWebsite: privacyPolicyWebsite,
       licenseAgreementWebsite: licenseAgreementWebsite,
@@ -140,6 +141,7 @@ class StickerPack {
       try {
         await File(previous).delete();
       } catch (_) {}
+      await StickerPreviews.remove(previous);
     }
   }
 

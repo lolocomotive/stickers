@@ -132,7 +132,7 @@ class _StickerViewState extends State<StickerView> with SingleTickerProviderStat
   }
 }
 
-/// Covers a sticker with the seconds left until the recording starts.
+/// Covers a sticker with the countdown until the recording starts.
 class StickerCountdown extends StatelessWidget {
   const StickerCountdown(this.playback, {super.key});
 

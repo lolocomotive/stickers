@@ -134,7 +134,6 @@ class MainActivity : FlutterActivity() {
                         outputFile,
                         startTimeUs,
                         endTimeUs,
-                        24,
                         speed,
                         cropLeft,
                         cropTop,
@@ -160,8 +159,7 @@ class MainActivity : FlutterActivity() {
                             videoFile,
                             overlayFile,
                             outputFile,
-                            WebPConfig.fromMap(args["config"]!! as Map<*, *>),
-                            args["fps"]!! as Int
+                            args["maxBytes"]!! as Int
                         )
                         result.success(null)
                     } catch (e: NullPointerException) {

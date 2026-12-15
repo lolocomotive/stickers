@@ -15,12 +15,13 @@ import 'package:stickers/src/sound/sound_service.dart';
 import 'package:stickers/src/util.dart';
 import 'package:stickers/src/video/common.dart';
 import 'package:stickers/src/video/crop_scale.dart';
+import 'package:stickers/src/video/gif_player.dart';
 import 'package:stickers/src/video/gif_transcoder.dart';
 import 'package:stickers/src/video/thumbnails.dart';
 import 'package:stickers/src/video/trim_limit.dart';
 import 'package:stickers/src/widgets/crop_aspect_ratio_selector.dart';
+import 'package:stickers/src/widgets/crop_view.dart';
 import 'package:stickers/src/widgets/progress_bar_button.dart';
-import 'package:stickers/src/widgets/video_crop_overlay.dart';
 import 'package:stickers/src/widgets/video_trim_bar.dart';
 import 'package:video_player/video_player.dart';
 
@@ -55,11 +56,18 @@ class _VideoCropPageState extends State<VideoCropPage> {
   double? _aspectRatio = settings.defaultAspectRatio.value;
   bool _stretch = settings.defaultStretch.value;
   double _speed = 1.0;
-  int _rotationDegrees = 0;
-  Rect? _cropRect;
+
+  /// Clockwise, and not limited to a full turn.
+  int _quarterTurns = 0;
+  int get _rotationDegrees => _quarterTurns % 4 * 90;
+
+  /// As fractions of the rotated video.
+  Rect _crop = const Rect.fromLTRB(0, 0, 1, 1);
 
   bool _isGif = false;
   GifInfo? _gifInfo;
+  GifPlayer? _gifPlayer;
+  final _gifProgress = ValueNotifier<double>(0);
   static const int _thumbnailCount = 10;
   List<ui.Image?> _thumbnails = List.filled(_thumbnailCount, null);
   StreamSubscription<(int, ui.Image)>? _thumbnailSubscription;
@@ -71,6 +79,12 @@ class _VideoCropPageState extends State<VideoCropPage> {
       return _gifInfo?.duration ?? const Duration(seconds: 1);
     }
     return _controller?.value.duration ?? Duration.zero;
+  }
+
+  Size get _contentSize {
+    final size = _gifInfo?.size ?? _controller?.value.size;
+    // The size of some videos isn't known.
+    return size == null || size.isEmpty ? const Size.square(512) : size;
   }
 
   double get _maxTrimSpan => maxTrimSpan(_effectiveDuration, _speed);
@@ -158,7 +172,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
 
   Future<void> _initGif() async {
     try {
-      final info = await GifTranscoder.inspectGifFile(widget.imagePath);
+      final info = await GifTranscoder.inspect(widget.imagePath);
       if (!mounted) return;
       if (info == null) {
         throw Exception("Could not decode GIF");
@@ -167,7 +181,11 @@ class _VideoCropPageState extends State<VideoCropPage> {
         _gifInfo = info;
         _range = limitTrimRange(_range, _maxTrimSpan);
         _ready = true;
+        _btnOpacity = 0;
       });
+      _gifPlayer = GifPlayer(widget.imagePath, info);
+      _gifPlayer!.addListener(() => setState(() {}));
+      _updateGifPlayer();
     } catch (e) {
       if (mounted) {
         showDialog(
@@ -183,6 +201,12 @@ class _VideoCropPageState extends State<VideoCropPage> {
         });
       }
     }
+  }
+
+  void _updateGifPlayer() {
+    _gifPlayer
+      ?..speed = _speed
+      ..setRange(_effectiveDuration * _range.start, _effectiveDuration * _range.end);
   }
 
   void _initVideo() {
@@ -266,13 +290,25 @@ class _VideoCropPageState extends State<VideoCropPage> {
     for (final image in _thumbnails) {
       image?.dispose();
     }
+    _gifPlayer?.dispose();
+    _gifProgress.dispose();
     _controller?.removeListener(_videoListener);
     _controller?.dispose();
     service.dispose();
     super.dispose();
   }
 
+  bool get _isPlaying => _gifPlayer?.isPlaying ?? _controller?.value.isPlaying ?? false;
+
+  /// Where the video or GIF is, as a fraction.
+  double? get _playbackPosition {
+    final position = _gifPlayer?.position ?? _controller?.value.position;
+    if (!_ready || position == null || _effectiveDuration <= Duration.zero) return null;
+    return (position.inMicroseconds / _effectiveDuration.inMicroseconds).clamp(0.0, 1.0);
+  }
+
   void _requestSeek(Duration time) async {
+    _gifPlayer?.seek(time);
     if (_controller == null) return;
     _seekTarget = time;
     if (_canSeek) {
@@ -286,9 +322,20 @@ class _VideoCropPageState extends State<VideoCropPage> {
     }
   }
 
+  void _togglePlayPause() {
+    if (!_ready) return;
+    if (_isPlaying) {
+      _gifPlayer?.isPlaying = false;
+      _controller?.pause();
+      setState(() {});
+    } else {
+      _play();
+    }
+  }
+
   void _play() {
-    if (_controller == null) return;
-    _controller!.play();
+    _gifPlayer?.isPlaying = true;
+    _controller?.play();
     _btnOpacity = 1;
     setState(() {});
     Future.delayed(const Duration(seconds: 1)).then((_) {
@@ -299,19 +346,9 @@ class _VideoCropPageState extends State<VideoCropPage> {
     });
   }
 
-  void _togglePlayPause() {
-    if (_controller == null) return;
-    if (_controller!.value.isPlaying) {
-      _controller!.pause();
-      setState(() {});
-    } else {
-      _play();
-    }
-  }
-
-  void _rotate(int degrees) {
+  void _rotate(int quarterTurns) {
     setState(() {
-      _rotationDegrees = (_rotationDegrees + degrees + 360) % 360;
+      _quarterTurns += quarterTurns;
       if (_aspectRatio != null) {
         _aspectRatio = 1.0 / _aspectRatio!;
       }
@@ -335,12 +372,12 @@ class _VideoCropPageState extends State<VideoCropPage> {
           IconButton(
             tooltip: AppLocalizations.of(context)!.rotateLeft,
             icon: const Icon(Icons.rotate_left),
-            onPressed: () => _rotate(-90),
+            onPressed: () => _rotate(-1),
           ),
           IconButton(
             tooltip: AppLocalizations.of(context)!.rotateRight,
             icon: const Icon(Icons.rotate_right),
-            onPressed: () => _rotate(90),
+            onPressed: () => _rotate(1),
           ),
         ],
       ),
@@ -355,26 +392,30 @@ class _VideoCropPageState extends State<VideoCropPage> {
                 clipBehavior: Clip.antiAlias,
                 decoration: const BoxDecoration(),
                 child: _ready
-                    ? VideoCropOverlay(
-                        key: ValueKey(_rotationDegrees),
-                        controller: _controller,
-                        customPreview: _isGif
-                            ? Image.file(
-                                File(widget.imagePath),
-                                fit: BoxFit.contain,
-                                gaplessPlayback: true,
-                              )
-                            : null,
-                        videoAspectRatio: _isGif && _gifInfo != null
-                            ? _gifInfo!.width / _gifInfo!.height
-                            : null,
-                        rotationDegrees: _rotationDegrees,
+                    ? CropView(
+                        contentSize: _contentSize,
+                        quarterTurns: _quarterTurns,
                         aspectRatio: _aspectRatio,
-                        onCropChanged: (rect) {
-                          _cropRect = rect;
-                        },
-                        onTapVideo: _togglePlayPause,
-                        btnOpacity: _isGif ? 0.0 : (_controller?.value.isPlaying == true ? _btnOpacity : 1.0),
+                        showChecker: _isGif,
+                        onCropChanged: (crop) => _crop = crop,
+                        onTap: _togglePlayPause,
+                        overlay: AnimatedOpacity(
+                          opacity: _isPlaying ? _btnOpacity : 1,
+                          duration: const Duration(milliseconds: 300),
+                          child: Icon(
+                            _isPlaying ? Icons.pause : Icons.play_arrow,
+                            color: Colors.white,
+                            shadows: const [Shadow(color: Colors.black, blurRadius: 32)],
+                            size: 80,
+                          ),
+                        ),
+                        child: _controller != null
+                            ? VideoPlayer(_controller!)
+                            : RawImage(
+                                image: _gifPlayer?.image,
+                                fit: BoxFit.fill,
+                                filterQuality: FilterQuality.medium,
+                              ),
                       )
                     : const Center(child: CircularProgressIndicator()),
               ),
@@ -432,19 +473,25 @@ class _VideoCropPageState extends State<VideoCropPage> {
                       minRangeDistance: math.min(0.01, _maxTrimSpan / 10),
                       thumbnails: _thumbnails,
                       thumbnailRotation: _rotationDegrees,
-                      showPlayhead: !_isGif && _ready && (_controller?.value.duration.inMilliseconds ?? 0) > 0,
-                      playbackPosition: (_ready &&
-                              _controller != null &&
-                              _controller!.value.duration > Duration.zero)
-                          ? (_controller!.value.position.inMilliseconds /
-                                  _controller!.value.duration.inMilliseconds)
-                              .clamp(0.0, 1.0)
-                          : null,
+                      showPlayhead: _playbackPosition != null,
+                      playbackPosition: _playbackPosition,
                       onChangeStart: (_) {
+                        _gifPlayer?.isPlaying = false;
                         _controller?.pause();
                         _editing = true;
                       },
                       onChangeEnd: (_) async {
+                        if (_gifPlayer case final player?) {
+                          _updateGifPlayer();
+                          // Shows how it ends, if that is what was changed.
+                          final start = _effectiveDuration * _range.start;
+                          final end = _effectiveDuration * _range.end;
+                          if (player.position >= end) {
+                            final beforeEnd = end - const Duration(seconds: 1) * _speed;
+                            player.seek(beforeEnd > start ? beforeEnd : start);
+                          }
+                          _play();
+                        }
                         if (_controller != null && _controller!.value.isInitialized) {
                           if (_seekTarget >= _controller!.value.duration * _range.end) {
                             _requestSeek(_controller!.value.duration * _range.end - const Duration(seconds: 1));
@@ -462,27 +509,22 @@ class _VideoCropPageState extends State<VideoCropPage> {
                       onChanged: (values) {
                         // The handle that isn't dragged follows once the range is too long
                         final limited = limitTrimRange(values, _maxTrimSpan, keepEnd: values.start == _range.start);
-                        if (_isGif) {
-                          _range = limited;
-                          setState(() {});
-                          return;
-                        }
-                        if (_controller == null || !_controller!.value.isInitialized) return;
+                        if (!_ready) return;
                         final Duration seekTarget;
                         if (_range.start != values.start) {
-                          seekTarget = _controller!.value.duration * values.start;
+                          seekTarget = _effectiveDuration * values.start;
                         } else if (_range.end != values.end) {
-                          seekTarget = _controller!.value.duration * values.end;
+                          seekTarget = _effectiveDuration * values.end;
                         } else {
-                          seekTarget = _controller!.value.duration * values.start;
+                          seekTarget = _effectiveDuration * values.start;
                         }
                         _requestSeek(seekTarget);
                         _range = limited;
                         setState(() {});
                       },
                       onSeek: (positionFraction) {
-                        if (_controller == null || !_controller!.value.isInitialized) return;
-                        final target = _controller!.value.duration * positionFraction;
+                        if (!_ready) return;
+                        final target = _effectiveDuration * positionFraction;
                         _requestSeek(target);
                         setState(() {});
                       },
@@ -563,6 +605,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
                                   _speed = speed;
                                   _range = limitTrimRange(_range, _maxTrimSpan);
                                   _controller?.setPlaybackSpeed(_speed);
+                                  _updateGifPlayer();
                                   HapticFeedback.lightImpact();
                                 });
                               },
@@ -579,7 +622,10 @@ class _VideoCropPageState extends State<VideoCropPage> {
                       onPressed: _exporting ? null : () => doCrop(),
                       showProgress: _exporting,
                       progressIndicator: _isGif
-                          ? null
+                          ? ValueListenableBuilder(
+                              valueListenable: _gifProgress,
+                              builder: (context, progress, _) => LinearProgressIndicator(value: progress),
+                            )
                           : StreamBuilder(
                               stream: service.progressStream,
                               builder: (context, asyncSnapshot) {
@@ -601,54 +647,44 @@ class _VideoCropPageState extends State<VideoCropPage> {
   }
 
   Future<void> doCrop() async {
-    if (_cropRect != null && (_cropRect!.width < 0.01 || _cropRect!.height < 0.01)) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(AppLocalizations.of(context)!.cropTooSmall),
-          content: Text(AppLocalizations.of(context)!.cropTooSmallDetails),
-          actions: [
-            FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(AppLocalizations.of(context)!.ok)),
-          ],
-        ),
-      );
-      return;
-    }
-
     setState(() {
       _exporting = true;
     });
     String? output;
     try {
+      _gifPlayer?.isPlaying = false;
       _controller?.pause();
       // Meanwhile, as it's much faster than the video.
       final sound = _keepsSound ? _encodeSound() : Future<String?>.value();
 
       if (_isGif) {
-        final webpBytes = await GifTranscoder.transcodeToWebP(
-          gifPath: widget.imagePath,
-          cropRect: _cropRect,
+        _gifProgress.value = 0;
+        final webpBytes = await GifTranscoder.createSticker(
+          widget.imagePath,
+          crop: _crop,
           rotationDegrees: _rotationDegrees,
           stretch: _stretch,
           speed: _speed,
-          startFraction: _range.start,
-          endFraction: _range.end,
+          start: _effectiveDuration * _range.start,
+          end: _effectiveDuration * _range.end,
+          onProgress: (progress) {
+            if (mounted) _gifProgress.value = progress;
+          },
         );
         output = "$mediaCacheDir/import_${uid()}.webp";
         await File(output).writeAsBytes(webpBytes);
       } else {
         output = "$mediaCacheDir/import_${uid()}.mp4";
-        final crop = _cropRect ?? const Rect.fromLTRB(0, 0, 1, 1);
         await service.start(
           inputFile: widget.imagePath,
           outputFile: output,
           start: _controller!.value.duration * _range.start,
           end: _controller!.value.duration * _range.end,
           speed: _speed,
-          cropLeft: crop.left,
-          cropTop: crop.top,
-          cropRight: crop.right,
-          cropBottom: crop.bottom,
+          cropLeft: _crop.left,
+          cropTop: _crop.top,
+          cropRight: _crop.right,
+          cropBottom: _crop.bottom,
           rotation: _rotationDegrees,
           stretch: _stretch,
         );

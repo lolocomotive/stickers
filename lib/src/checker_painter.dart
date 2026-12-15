@@ -24,12 +24,6 @@ class CheckerPainter extends CustomPainter {
   bool shouldRepaint(covariant CheckerPainter oldDelegate) =>
       oldDelegate._colors != _colors || oldDelegate._screen != _screen || oldDelegate.sizeCallback != sizeCallback;
 
-  /// Paints a checkerboard on [rect], which [canvas] stays clipped to.
-  static void checkerPainter(Canvas canvas, Rect rect, BuildContext context) {
-    canvas.clipRect(rect);
-    _paint(canvas, rect, _checkerColors(context), MediaQuery.sizeOf(context));
-  }
-
   /// The colors of the background and of the squares on it.
   static (Color, Color) _checkerColors(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;

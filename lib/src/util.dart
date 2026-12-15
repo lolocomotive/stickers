@@ -9,7 +9,9 @@ import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
+import 'package:stickers/src/data/storage.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
+import 'package:stickers/src/dialogs/progress_dialog.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pack_issues.dart';
 import 'package:whatsapp_stickers_plus/exceptions.dart';
@@ -135,6 +137,73 @@ Future<void> exportWithFeedback(BuildContext context, Future<bool> Function() ex
   }
 }
 
+/// Imports the packs in the files at [paths] behind a progress dialog, then reports what was added with a snackbar.
+///
+/// Files that can't be imported are reported with a dialog. All of them are deleted if they are temporary.
+Future<void> importPacksWithProgress(NavigatorState navigator, List<String> paths) async {
+  final imported = <StickerPack>[];
+  for (final path in paths) {
+    try {
+      if (!navigator.mounted) return;
+      if (!isSupportedPack(path)) {
+        await showUnsupportedFormatDialog(navigator.context);
+        continue;
+      }
+      imported.addAll(
+        await runWithProgress(
+          navigator,
+          title: AppLocalizations.of(navigator.context)!.importing,
+          task: (onProgress) => importPack(File(path), onProgress: onProgress),
+        ),
+      );
+      homeState?.update();
+    } catch (e, st) {
+      debugPrint("Couldn't import $path: $e\n$st");
+      // Some packs of the file may have been added.
+      homeState?.update();
+      if (!navigator.mounted) return;
+      await showDialog<void>(
+        context: navigator.context,
+        builder: (context) => ErrorDialog(
+          title: AppLocalizations.of(context)!.couldntImportPack,
+          message: AppLocalizations.of(context)!.checkPack,
+        ),
+      );
+    } finally {
+      await deleteTemporaryFile(path);
+    }
+  }
+  if (imported.isEmpty || !navigator.mounted) return;
+  ScaffoldMessenger.of(navigator.context).showSnackBar(
+    SnackBar(
+      content: Text(AppLocalizations.of(navigator.context)!.packsImported(imported.length, imported.first.title)),
+      behavior: SnackBarBehavior.floating,
+    ),
+  );
+}
+
+/// Zips [packs] behind a progress dialog, then opens the share sheet.
+Future<void> exportPacksWithProgress(
+  BuildContext context,
+  List<StickerPack> packs, {
+  required bool includeEditData,
+}) async {
+  if (packs.isEmpty) return;
+  await exportWithFeedback(
+    context,
+    () => withExportDirectory((exportDir) async {
+      final zip = await runWithProgress(
+        Navigator.of(context, rootNavigator: true),
+        title: AppLocalizations.of(context)!.exporting,
+        task: (onProgress) =>
+            createPacksZip(packs, exportDir, includeEditData: includeEditData, onProgress: onProgress),
+      );
+      await SharePlus.instance.share(ShareParams(files: [XFile(zip.path)]));
+      return true;
+    }),
+  );
+}
+
 /// Converts [stickers] to [format] behind a progress dialog, then opens the share sheet.
 Future<void> exportStickersWithProgress(
   BuildContext context,
@@ -142,51 +211,24 @@ Future<void> exportStickersWithProgress(
   StickerFormat format, {
   String? packTitle,
 }) async {
-  final progress = ValueNotifier<(double, int)>((0, 1));
-  final navigator = Navigator.of(context, rootNavigator: true);
-  showDialog(
-    context: context,
-    useRootNavigator: true,
-    barrierDismissible: false,
-    builder: (context) => PopScope(
-      canPop: false,
-      child: AlertDialog(
-        title: Text(AppLocalizations.of(context)!.exporting),
-        content: ValueListenableBuilder(
-          valueListenable: progress,
-          builder: (context, value, _) {
-            final (fraction, current) = value;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                LinearProgressIndicator(value: fraction),
-                if (stickers.length > 1) ...[
-                  const SizedBox(height: 12),
-                  Text("$current/${stickers.length}", textAlign: TextAlign.center),
-                ],
-              ],
-            );
-          },
-        ),
-      ),
-    ),
-  );
-
   await withExportDirectory((exportDir) async {
     final List<XFile> files;
     try {
-      files = await convertStickers(
-        stickers,
-        exportDir,
-        format: format,
-        packTitle: packTitle,
-        onProgress: (fraction, current) => progress.value = (fraction, current),
+      files = await runWithProgress(
+        Navigator.of(context, rootNavigator: true),
+        title: AppLocalizations.of(context)!.exporting,
+        task: (onProgress) => convertStickers(
+          stickers,
+          exportDir,
+          format: format,
+          packTitle: packTitle,
+          onProgress: (progress, current) =>
+              onProgress(progress, stickers.length > 1 ? "$current/${stickers.length}" : null),
+        ),
       );
     } catch (e, st) {
       debugPrint("Sticker export failed: $e");
       debugPrintStack(stackTrace: st);
-      navigator.pop();
       if (!context.mounted) return;
       showDialog(
         context: context,
@@ -197,7 +239,6 @@ Future<void> exportStickersWithProgress(
       );
       return;
     }
-    navigator.pop();
     if (files.isEmpty || !context.mounted) return;
     await exportWithFeedback(context, () async {
       await SharePlus.instance.share(ShareParams(files: files));
@@ -249,6 +290,8 @@ bool _hasExtension(String filePath, Set<String> extensions) {
 bool isSupportedVideo(String filePath) => _hasExtension(filePath, supportedVideoExtensions);
 
 bool isSupportedImage(String filePath) => _hasExtension(filePath, supportedImageExtensions);
+
+bool isGif(String filePath) => _hasExtension(filePath, const {'gif'});
 
 bool isSupportedPack(String filePath) => _hasExtension(filePath, supportedPackExtensions);
 

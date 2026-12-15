@@ -144,15 +144,24 @@ Iterable<String> _fontsUsed(Map<String, dynamic> editorData) => (editorData["lay
     .where((layer) => layer["type"] == "text" && layer["fontName"] is String)
     .map((layer) => layer["fontName"] as String);
 
+/// Called with the progress of a task, from 0 to 1.
+typedef OnProgress = void Function(double progress);
+
 /// Zips [pack] into [exportDir], which must not hold another zip of the same pack.
-Future<File> createPackZip(StickerPack pack, Directory exportDir, {bool includeEditData = true}) async {
+Future<File> createPackZip(
+  StickerPack pack,
+  Directory exportDir, {
+  bool includeEditData = true,
+  OnProgress? onProgress,
+}) async {
   Directory packDir = Directory("${exportDir.path}/${uid()}/");
   await packDir.create(recursive: true);
   try {
     Map<String, dynamic> exportData = pack.toJson();
     final exportedStickers = <Map<String, dynamic>>[];
     final fonts = <String>{};
-    for (final sticker in pack.stickers) {
+    for (final (index, sticker) in pack.stickers.indexed) {
+      onProgress?.call(index / pack.stickers.length / 2);
       final stickerFile = File(sticker.source);
       if (!await stickerFile.exists()) {
         debugPrint("Skipping missing sticker ${sticker.source}");
@@ -199,7 +208,15 @@ Future<File> createPackZip(StickerPack pack, Directory exportDir, {bool includeE
 
     final sanitizedTitle = pack.title.replaceAll(RegExp(r"[^ \-_!&a-zA-Z0-9]"), "_");
     final zipFile = File("${exportDir.path}/$sanitizedTitle.zip");
-    await ZipFile.createFromDirectory(sourceDir: packDir, zipFile: zipFile);
+    await ZipFile.createFromDirectory(
+      sourceDir: packDir,
+      zipFile: zipFile,
+      // In percent.
+      onZipping: (_, _, progress) {
+        onProgress?.call(.5 + progress / 200);
+        return ZipFileOperation.includeItem;
+      },
+    );
     return zipFile;
   } finally {
     await packDir.delete(recursive: true);
@@ -234,36 +251,43 @@ Future<List<Map<String, dynamic>>> _exportFonts(Set<String> families, Directory 
   return exported;
 }
 
-Future<bool> exportPack(StickerPack pack, {bool includeEditData = true}) async {
-  return await exportPacks([pack], includeEditData: includeEditData);
-}
-
-Future<bool> exportPacks(List<StickerPack> packsToExport, {bool includeEditData = true}) async {
-  if (packsToExport.isEmpty) return false;
-  Stopwatch sw = Stopwatch()..start();
-  return await withExportDirectory((exportDir) async {
-    File shared;
-    if (packsToExport.length == 1) {
-      shared = await createPackZip(packsToExport.first, exportDir, includeEditData: includeEditData);
-    } else {
-      // The pack zips go into one zip, which importPack unpacks.
-      final bundleDir = Directory("${exportDir.path}/bundle");
-      await bundleDir.create();
-      for (final (i, pack) in packsToExport.indexed) {
-        // Packs with the same title would get the same zip name.
-        final packDir = Directory("${exportDir.path}/$i");
-        await packDir.create();
-        final zip = await createPackZip(pack, packDir, includeEditData: includeEditData);
-        await zip.rename("${bundleDir.path}/${baseName(zip.path)}".replaceFirst(RegExp(r"\.zip$"), "_$i.zip"));
-      }
-      shared = File("${exportDir.path}/stickers.zip");
-      await ZipFile.createFromDirectory(sourceDir: bundleDir, zipFile: shared);
+/// Zips [packs] into [exportDir], as one file that [importPack] can read.
+Future<File> createPacksZip(
+  List<StickerPack> packs,
+  Directory exportDir, {
+  bool includeEditData = true,
+  OnProgress? onProgress,
+}) async {
+  final sw = Stopwatch()..start();
+  final File result;
+  if (packs.length == 1) {
+    result = await createPackZip(
+      packs.first,
+      exportDir,
+      includeEditData: includeEditData,
+      onProgress: onProgress,
+    );
+  } else {
+    // The pack zips go into one zip, which importPack unpacks.
+    final bundleDir = Directory("${exportDir.path}/bundle");
+    await bundleDir.create();
+    for (final (i, pack) in packs.indexed) {
+      // Packs with the same title would get the same zip name.
+      final packDir = Directory("${exportDir.path}/$i");
+      await packDir.create();
+      final zip = await createPackZip(
+        pack,
+        packDir,
+        includeEditData: includeEditData,
+        onProgress: (progress) => onProgress?.call((i + progress) / packs.length),
+      );
+      await zip.rename("${bundleDir.path}/${baseName(zip.path)}".replaceFirst(RegExp(r"\.zip$"), "_$i.zip"));
     }
-
-    debugPrint("Exported ${packsToExport.length} packs t=${sw.elapsedMilliseconds}ms");
-    await SharePlus.instance.share(ShareParams(files: [XFile(shared.path)]));
-    return true;
-  });
+    result = File("${exportDir.path}/stickers.zip");
+    await ZipFile.createFromDirectory(sourceDir: bundleDir, zipFile: result);
+  }
+  debugPrint("Exported ${packs.length} packs t=${sw.elapsedMilliseconds}ms");
+  return result;
 }
 
 /// Runs [export] with a new directory in the export cache, deleted afterwards.
@@ -324,7 +348,6 @@ Future<List<XFile>> convertStickers(
 }
 
 Future<void> deleteStickerFiles(Sticker sticker) async {
-  await StickerPreviews.remove(sticker.source);
   try {
     final file = File(sticker.source);
     if (await file.exists()) {
@@ -347,6 +370,8 @@ Future<void> deleteStickerFiles(Sticker sticker) async {
   } catch (e) {
     debugPrint("Failed to delete sticker files: $e");
   }
+  // Last, so that it can't be created again from the file.
+  await StickerPreviews.remove(sticker.source);
 }
 
 /// Prefix of pack directories being deleted, which [cleanUpPacks] finishes
@@ -386,14 +411,22 @@ String _uniquePackId(String id) {
   return id;
 }
 
-Future<void> importPack(File f) async {
+/// Adds the packs in [f], a .zip exported by this app, a .wastickers or a .stickify file, and returns them.
+Future<List<StickerPack>> importPack(File f, {OnProgress? onProgress}) async {
   await cleanUpFinished();
-  //TODO show progress
   Stopwatch sw = Stopwatch()..start();
   Directory unzipDir = Directory("$mediaCacheDir/import_${uid()}/");
   await unzipDir.create(recursive: true);
   try {
-    await ZipFile.extractToDirectory(zipFile: f, destinationDir: unzipDir);
+    await ZipFile.extractToDirectory(
+      zipFile: f,
+      destinationDir: unzipDir,
+      // In percent.
+      onExtracting: (_, progress) {
+        onProgress?.call(progress / 200);
+        return ZipFileOperation.includeItem;
+      },
+    );
     debugPrint("Unzip t=${sw.elapsedMilliseconds}ms");
 
     List<StickerPack> packsToAdd = [];
@@ -404,10 +437,10 @@ Future<void> importPack(File f) async {
     if (!await File("$root/pack.json").exists()) {
       final nested = unzipDir.listSync().whereType<File>().where((e) => e.path.toLowerCase().endsWith(".zip")).toList();
       if (nested.isNotEmpty) {
-        for (final zip in nested) {
-          await importPack(zip);
-        }
-        return;
+        return [
+          for (final (i, zip) in nested.indexed)
+            ...await importPack(zip, onProgress: (progress) => onProgress?.call(.5 + (i + progress) / nested.length / 2)),
+        ];
       }
     }
 
@@ -473,8 +506,12 @@ Future<void> importPack(File f) async {
 
     var added = false;
     try {
-      for (final pack in packsToAdd) {
-        await _addImportedPack(pack, root: root);
+      for (final (i, pack) in packsToAdd.indexed) {
+        await _addImportedPack(
+          pack,
+          root: root,
+          onProgress: (progress) => onProgress?.call(.5 + (i + progress) / packsToAdd.length / 2),
+        );
         added = true;
         debugPrint("[${pack.id}] Copy t=${sw.elapsedMilliseconds}ms");
       }
@@ -482,6 +519,7 @@ Future<void> importPack(File f) async {
       // Keeps the packs added before a failure.
       if (added) await savePacks(packs);
     }
+    return packsToAdd;
   } finally {
     // Clean up unzipped temporary folder
     try {
@@ -505,7 +543,7 @@ Future<bool> _isAnimated(File sticker) async {
 ///
 /// Stickers whose image is missing are skipped. Editor data that can't be
 /// restored is dropped, and the sticker stays editable from its image.
-Future<void> _addImportedPack(StickerPack pack, {required String root}) async {
+Future<void> _addImportedPack(StickerPack pack, {required String root, required OnProgress onProgress}) async {
   pack.id = _uniquePackId(pack.id);
   // StickerPack.onEdit increments the version, so it must be an integer.
   if (int.tryParse(pack.imageDataVersion) == null) pack.imageDataVersion = "1";
@@ -513,7 +551,8 @@ Future<void> _addImportedPack(StickerPack pack, {required String root}) async {
   await packDir.create(recursive: true);
   try {
     final imported = <Sticker>[];
-    for (final sticker in pack.stickers) {
+    for (final (index, sticker) in pack.stickers.indexed) {
+      onProgress(index / pack.stickers.length);
       final source = File(sticker.source);
       if (!await source.exists()) {
         debugPrint("Skipping missing sticker ${sticker.source}");
@@ -728,12 +767,18 @@ Future<Uint8List> cropSticker(
 
 /// Like [cropSticker], but lets the native side read the image from [path]
 /// instead of copying the whole file through Dart.
-Future<Uint8List> cropStickerFile(Rect cropRect, String path, double rotation, [bool stretch = false]) {
+Future<Uint8List> cropStickerFile(
+  Rect cropRect,
+  String path,
+  double rotation, {
+  bool stretch = false,
+  bool lossless = false,
+}) {
   return _cropSticker(
     cropRect,
     rotation,
     stretch,
-    false,
+    lossless,
     (option) => ImageEditor.editFileImage(file: File(path), imageEditorOption: option),
   );
 }

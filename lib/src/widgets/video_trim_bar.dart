@@ -46,7 +46,7 @@ class VideoTrimBar extends StatefulWidget {
   /// Range values between 0.0 and 1.0 representing start and end fractions.
   final RangeValues range;
 
-  /// Current playback fraction between 0.0 and 1.0 (null if not available or gif).
+  /// Current playback fraction between 0.0 and 1.0 (null if not available).
   final double? playbackPosition;
 
   /// Called when the trim range is being changed by dragging.

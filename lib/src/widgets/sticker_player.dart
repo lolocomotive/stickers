@@ -9,6 +9,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:stickers/src/data/sticker_previews.dart';
+import 'package:stickers/src/native_library.dart';
 
 /// Plays an animated sticker. Notifies its listeners when there is a new frame.
 ///
@@ -276,19 +277,18 @@ final class _Job extends Struct {
 
 typedef _PostCObject = Pointer<Void>;
 
-final _library = DynamicLibrary.open('libstickers.so');
-final _newPlayer = _library
+final _newPlayer = nativeLibrary
     .lookupFunction<Pointer<Void> Function(Pointer<Utf8>, Int32), Pointer<Void> Function(Pointer<Utf8>, int)>(
       'sticker_player_new',
     );
-final _deletePlayer = _library.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>(
+final _deletePlayer = nativeLibrary.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>(
   'sticker_player_delete',
 );
-final _startJob = _library
+final _startJob = nativeLibrary
     .lookupFunction<
       Pointer<_Job> Function(Pointer<Pointer<Void>>, Int32 count, Int32 size, Int64 port, _PostCObject),
       Pointer<_Job> Function(Pointer<Pointer<Void>>, int count, int size, int port, _PostCObject)
     >('sticker_players_decode');
-final _deleteJob = _library.lookupFunction<Void Function(Pointer<_Job>), void Function(Pointer<_Job>)>(
+final _deleteJob = nativeLibrary.lookupFunction<Void Function(Pointer<_Job>), void Function(Pointer<_Job>)>(
   'sticker_job_delete',
 );

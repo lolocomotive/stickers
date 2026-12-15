@@ -11,12 +11,13 @@ class OverlayAndEncodeService {
 
   // A stream controller to expose a single, unified progress stream.
   final _progressController = StreamController<Progress>.broadcast();
+  late final StreamSubscription _subscription;
 
   Stream<Progress> get progressStream => _progressController.stream;
 
   OverlayAndEncodeService() {
     // Listen to the native event channel as soon as the service is created.
-    _eventChannel.receiveBroadcastStream().listen(_onProgress, onError: _onError);
+    _subscription = _eventChannel.receiveBroadcastStream().listen(_onProgress, onError: _onError);
   }
 
   /// Handles incoming data from the native EventChannel.
@@ -47,13 +48,12 @@ class OverlayAndEncodeService {
     _progressController.add(Progress(status: Status.FAILED));
   }
 
-  /// Calls the native method to start the overlay and encoding process.
+  /// Starts to draw [overlayFile] over [videoFile] and encode it, with the best quality that fits in [maxBytes].
   Future<void> start({
     required String videoFile,
     required String overlayFile,
     required String outputFile,
-    required WebPConfig config,
-    required int fps,
+    required int maxBytes,
   }) async {
     try {
       // The method name 'startOverlay' and the argument keys must match
@@ -64,8 +64,7 @@ class OverlayAndEncodeService {
           'videoFile': videoFile,
           'overlayFile': overlayFile,
           'outputFile': outputFile,
-          'fps': fps,
-          'config': config.toMap(),
+          'maxBytes': maxBytes,
         },
       );
     } on PlatformException catch (e) {
@@ -78,7 +77,7 @@ class OverlayAndEncodeService {
   /// Calls the native method to cancel the ongoing process.
   Future<void> cancel() async {
     try {
-      await _methodChannel.invokeMethod('cancel');
+      await _methodChannel.invokeMethod('cancelOverlay');
     } on PlatformException catch (e) {
       // ignore: avoid_print
       print("Failed to cancel overlay process: '${e.message}'.");
@@ -87,6 +86,7 @@ class OverlayAndEncodeService {
 
   /// Cleans up the stream controller.
   void dispose() {
+    _subscription.cancel();
     _progressController.close();
   }
 }

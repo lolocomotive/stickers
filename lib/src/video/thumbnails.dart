@@ -17,21 +17,14 @@ Stream<(int, ui.Image)> loadVideoThumbnails(
   int count = 10,
   required int shortSide,
 }) {
-  final Stream<(int, Uint8List)> encoded;
-  if (isGif) {
-    encoded = GifTranscoder.extractThumbnails(path, count, shortSide)
-        .asStream()
-        .expand((frames) => [for (int i = 0; i < frames.length; i++) (i, frames[i])]);
-  } else {
-    encoded = _thumbnailsChannel.receiveBroadcastStream({
-      'path': path,
-      'count': count,
-      'shortSide': shortSide,
-    }).map((event) {
-      final map = event as Map;
-      return (map['index'] as int, map['bytes'] as Uint8List);
-    });
-  }
+  if (isGif) return _loadGifThumbnails(path, count, shortSide);
+
+  final encoded = _thumbnailsChannel
+      .receiveBroadcastStream({'path': path, 'count': count, 'shortSide': shortSide})
+      .map((event) {
+        final map = event as Map;
+        return (map['index'] as int, map['bytes'] as Uint8List);
+      });
 
   return encoded.asyncExpand((entry) async* {
     final (index, bytes) = entry;
@@ -44,4 +37,23 @@ Stream<(int, ui.Image)> loadVideoThumbnails(
       debugPrint("Failed to decode thumbnail: $e");
     }
   });
+}
+
+Stream<(int, ui.Image)> _loadGifThumbnails(String path, int count, int shortSide) async* {
+  final (width, height, thumbnails) = await GifTranscoder.thumbnails(path, count, shortSide);
+  for (final (i, pixels) in thumbnails.indexed) {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(pixels);
+    final descriptor = ui.ImageDescriptor.raw(
+      buffer,
+      width: width,
+      height: height,
+      pixelFormat: ui.PixelFormat.rgba8888,
+    );
+    final codec = await descriptor.instantiateCodec();
+    final frame = await codec.getNextFrame();
+    codec.dispose();
+    descriptor.dispose();
+    buffer.dispose();
+    yield (i, frame.image);
+  }
 }

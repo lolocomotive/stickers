@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
+import 'package:stickers/src/data/sticker_previews.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pages/sticker_pack_page.dart';
 import 'package:stickers/src/widgets/sticker_pack_preview_card.dart';
@@ -76,6 +77,32 @@ void main() {
     expect(player(tester, 0).isPlaying, isFalse);
   });
 
+  testWidgets("previews are only shown if stickers play", (tester) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('de.loicezt.stickers/methods'),
+      (_) async => true,
+    );
+    final file = File("$packsDir/p/preview.webp");
+    await StickerPreviews.create(file.path);
+    final opened = <String>[];
+    AnimatedSticker.createPlayer = (path) {
+      opened.add(path);
+      return _FakePlayer(opened);
+    };
+    settings.animateStickers.value = false;
+    await tester.pumpWidget(app(AnimatedSticker(file: file)));
+    await tester.pumpAndSettle();
+    expect(opened, [file.path]);
+
+    settings.animateStickers.value = true;
+    await tester.pumpAndSettle();
+    expect(opened.last, "$previewsDir/p/preview.webp");
+
+    settings.animateStickers.value = false;
+    await tester.pumpAndSettle();
+    expect(opened.last, file.path);
+  });
+
   testWidgets("stickers pause below a dialog, but not in it", (tester) async {
     await tester.pumpWidget(app(list()));
     await tester.pumpAndSettle();
@@ -127,11 +154,15 @@ void main() {
 }
 
 class _FakePlayer extends ChangeNotifier implements StickerPlayer {
+  _FakePlayer([this.opened]);
+
+  final List<String>? opened;
+
   @override
   bool isPlaying = false;
 
   @override
-  void open(String path) {}
+  void open(String path) => opened?.add(path);
 
   @override
   void paint(Canvas canvas, Size size) {}

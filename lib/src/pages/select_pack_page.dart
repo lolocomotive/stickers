@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:share_handler/share_handler.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/load_store.dart';
+import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/data/storage.dart';
 import 'package:stickers/src/dialogs/create_pack_dialog.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/default_page.dart';
+import 'package:stickers/src/pages/video_crop_page.dart';
+import 'package:stickers/src/util.dart';
 import 'package:stickers/src/widgets/sticker_pack_preview_card.dart';
 
 class SelectPackPage extends StatefulWidget {
@@ -21,6 +24,14 @@ class SelectPackPage extends StatefulWidget {
 }
 
 class _SelectPackPageState extends State<SelectPackPage> {
+  late final SharedAttachment _attachment = widget.media.attachments!.first!;
+
+  /// GIFs can be added to both types of packs, but only their first frame to static ones.
+  late final bool _isGif = isGif(_attachment.path);
+  late final bool _isVideo = _attachment.type == SharedAttachmentType.video || isSupportedVideo(_attachment.path);
+
+  bool _canAddTo(StickerPack pack) => pack.stickers.length < 30 && (_isGif || pack.animated == _isVideo);
+
   @override
   void dispose() {
     // The shared file has been made into a sticker, or the user gave up.
@@ -33,7 +44,7 @@ class _SelectPackPageState extends State<SelectPackPage> {
     return DefaultSliverActivity(
       fab: FloatingActionButton(
         onPressed: () {
-          showDialog(context: context, builder: (_) => CreatePackDialog(packs)).then(
+          showDialog(context: context, builder: (_) => CreatePackDialog(packs, animated: _isVideo || _isGif)).then(
             (_) => setState(() {
               savePacks(packs);
             }),
@@ -45,8 +56,7 @@ class _SelectPackPageState extends State<SelectPackPage> {
       child: ListView.separated(
         separatorBuilder: (context, index) => Container(),
         itemBuilder: (context, index) {
-          bool disabled = packs[index].animated || packs[index].stickers.length >= 30;
-          debugPrint("disabled: $disabled");
+          final disabled = !_canAddTo(packs[index]);
           return Stack(
             children: [
 // dart format off
@@ -93,11 +103,11 @@ class _SelectPackPageState extends State<SelectPackPage> {
                       : () {
                           Navigator.pushNamed(
                             context,
-                            "/crop",
+                            packs[index].animated ? VideoCropPage.routeName : CropPage.routeName,
                             arguments: EditArguments(
                               pack: packs[index],
                               index: packs[index].stickers.length,
-                              mediaPath: widget.media.attachments!.first!.path,
+                              mediaPath: _attachment.path,
                             ),
                           ).then(
                             (value) => setState(

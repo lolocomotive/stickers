@@ -50,7 +50,23 @@ target_compile_options(webp-static PRIVATE
         $<$<CONFIG:DEBUG>:-g>
 )
 
+set(CMAKE_CXX_STANDARD 17)
+set(TRANSCODER_SOURCES gif.cpp sticker_encoder.cpp sticker_transcoder.cpp)
+
+if(NOT ANDROID)
+    # Only what doesn't depend on Android, for the tests. See test/native.dart.
+    find_package(Threads REQUIRED)
+    set_target_properties(webp-static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    add_library(${CMAKE_PROJECT_NAME} SHARED ${TRANSCODER_SOURCES})
+    target_link_libraries(${CMAKE_PROJECT_NAME} webp-static Threads::Threads)
+    if(MINGW)
+        target_link_options(${CMAKE_PROJECT_NAME} PRIVATE -static)
+    endif()
+    return()
+endif()
+
 add_library(${CMAKE_PROJECT_NAME} SHARED
+        ${TRANSCODER_SOURCES}
         libwebp_connector.cpp
         sticker_player.cpp)
 target_link_libraries(${CMAKE_PROJECT_NAME}

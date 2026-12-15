@@ -1,25 +1,23 @@
 import 'dart:io';
 
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
-import 'package:stickers/src/checker_painter.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pages/default_page.dart';
-import 'package:stickers/src/widgets/crop_aspect_ratio_selector.dart';
 import 'package:stickers/src/util.dart';
+import 'package:stickers/src/widgets/crop_aspect_ratio_selector.dart';
+import 'package:stickers/src/widgets/crop_view.dart';
 
 class CropPage extends StatefulWidget {
   final StickerPack pack;
   final int index;
   final String imagePath;
   final bool returnCrop;
-  final GlobalKey<ExtendedImageEditorState> editorKey = GlobalKey<ExtendedImageEditorState>();
 
-  CropPage({
+  const CropPage({
     required this.pack,
     required this.index,
     required this.imagePath,
@@ -33,44 +31,64 @@ class CropPage extends StatefulWidget {
   State<CropPage> createState() => _CropPageState();
 }
 
-class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
-  late final AnimationController _maskColorController;
-  final ImageEditorController _editorController = ImageEditorController();
+class _CropPageState extends State<CropPage> {
+  late final _image = FileImage(File(widget.imagePath));
+  late final _imageListener = ImageStreamListener(_onImage, onError: _onImageError);
+  ImageStream? _imageStream;
 
-  bool _previousPtrVal = false;
+  /// Size of the image in pixels, once it's loaded.
+  Size? _imageSize;
+
+  /// Clockwise, and not limited to a full turn.
+  int _quarterTurns = 0;
+
+  /// As fractions of the rotated image.
+  Rect _crop = const Rect.fromLTRB(0, 0, 1, 1);
+
   bool _saving = false;
   late final bool _isSupported = isSupportedImage(widget.imagePath);
 
   @override
   void initState() {
     super.initState();
-    if (!_isSupported) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        showUnsupportedFormatDialog(context).then((_) {
-          if (mounted) Navigator.of(context).pop();
-        });
-      });
-      return;
+    if (_isSupported) {
+      _imageStream = _image.resolve(ImageConfiguration.empty)..addListener(_imageListener);
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showUnsupported());
     }
-    _maskColorController = AnimationController(vsync: this);
-    Tween<double> tween = Tween(begin: 0.0, end: 1.0);
-    Animation anim = CurvedAnimation(parent: _maskColorController, curve: Curves.ease, reverseCurve: Curves.ease);
-    anim.drive(tween);
-    _maskColorController.addListener(_animationListener);
   }
 
-  void _animationListener() {
-    setState(() {});
+  Future<void> _showUnsupported() async {
+    if (!mounted) return;
+    await showUnsupportedFormatDialog(context);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  void _onImage(ImageInfo info, bool synchronousCall) {
+    final size = Size(info.image.width.toDouble(), info.image.height.toDouble());
+    info.dispose();
+    // Animated images call this for each frame.
+    if (size == _imageSize) return;
+    _imageSize = size;
+    if (!synchronousCall) setState(() {});
+  }
+
+  void _onImageError(Object error, StackTrace? stackTrace) {
+    debugPrint("Couldn't load ${widget.imagePath}: $error");
+    if (_imageSize == null) _showUnsupported();
   }
 
   @override
   void dispose() {
-    if (_isSupported) {
-      _maskColorController.removeListener(_animationListener);
-      _maskColorController.dispose();
-    }
+    _imageStream?.removeListener(_imageListener);
     super.dispose();
+  }
+
+  void _rotate(int quarterTurns) {
+    setState(() {
+      _quarterTurns += quarterTurns;
+      if (_aspectRatio != null) _aspectRatio = 1 / _aspectRatio!;
+    });
   }
 
   double? _aspectRatio = settings.defaultAspectRatio.value;
@@ -88,7 +106,6 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          //TODO make loading less abrupt
           children: [
             Expanded(
               child: Container(
@@ -96,47 +113,16 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                 // See: https://github.com/lolocomotive/stickers/issues/1
                 clipBehavior: Clip.antiAlias,
                 decoration: const BoxDecoration(),
-                child: ExtendedImage.file(
-                  File(widget.imagePath),
-                  fit: BoxFit.contain,
-                  beforePaintImage: (canvas, rect, image, paint) {
-                    CheckerPainter.checkerPainter(canvas, rect, context);
-                    return false;
-                  },
-                  mode: ExtendedImageMode.editor,
-                  extendedImageEditorKey: widget.editorKey,
-                  cacheRawData: true,
-                  initEditorConfigHandler: (state) {
-                    return EditorConfig(
-                      editorMaskColorHandler: (ctx, pointerDown) {
-                        if (_previousPtrVal && !pointerDown) {
-                          _maskColorController.animateTo(1, duration: Duration(milliseconds: 150));
-                        }
-                        if (!_previousPtrVal && pointerDown) {
-                          _maskColorController.animateTo(0, duration: Duration(milliseconds: 150));
-                        }
-                        _previousPtrVal = pointerDown;
-                        return Color.lerp(
-                          Theme.of(context).colorScheme.surface.withAlpha(50),
-                          Theme.of(context).colorScheme.surface.withAlpha(200),
-                          _maskColorController.value,
-                        )!;
-                      },
-                      animationCurve: Curves.ease,
-                      tickerDuration: Duration(),
-                      lineHeight: 3,
-                      lineColor: Theme.of(context).colorScheme.primary.withAlpha(100),
-                      animationDuration: const Duration(milliseconds: 400),
-                      maxScale: double.infinity,
-                      cropRectPadding: const EdgeInsets.all(40.0),
-                      hitTestSize: 80.0,
-                      cropAspectRatio: _aspectRatio,
-                      cornerColor: Theme.of(context).colorScheme.primary,
-                      cornerSize: const Size(30, 5),
-                      controller: _editorController,
-                    );
-                  },
-                ),
+                child: _imageSize == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : CropView(
+                        contentSize: _imageSize!,
+                        quarterTurns: _quarterTurns,
+                        aspectRatio: _aspectRatio,
+                        showChecker: true,
+                        onCropChanged: (crop) => _crop = crop,
+                        child: Image(image: _image, fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+                      ),
               ),
             ),
             Column(
@@ -147,15 +133,13 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     IconButton(
-                      onPressed: () {
-                        _editorController.rotate(degree: -90, animation: true);
-                      },
+                      tooltip: AppLocalizations.of(context)!.rotateLeft,
+                      onPressed: () => _rotate(-1),
                       icon: Icon(Icons.rotate_left),
                     ),
                     IconButton(
-                      onPressed: () {
-                        _editorController.rotate(degree: 90, animation: true);
-                      },
+                      tooltip: AppLocalizations.of(context)!.rotateRight,
+                      onPressed: () => _rotate(1),
                       icon: Icon(Icons.rotate_right),
                     ),
                   ],
@@ -209,7 +193,7 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                       child: FilledButton(
-                        onPressed: _saving ? null : _onDone,
+                        onPressed: _saving || _imageSize == null ? null : _onDone,
                         child: Text(
                           widget.returnCrop
                               ? AppLocalizations.of(context)!.saveCrop
@@ -229,31 +213,20 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
 
   Future<void> _onDone() async {
     if (_saving) return;
-    if (widget.editorKey.currentState == null) return;
-    final state = widget.editorKey.currentState!;
-    if (state.getCropRect() == null) return;
-    if (state.getCropRect()!.height < .5 || state.getCropRect()!.width < .5) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(AppLocalizations.of(context)!.cropTooSmall),
-          content: Text(AppLocalizations.of(context)!.cropTooSmallDetails),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(), child: Text("Okay 💗")),
-            FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text("Yay 💗")),
-          ],
-        ),
-      );
-      return;
-    }
+    final size = _quarterTurns.isEven ? _imageSize! : _imageSize!.flipped;
+    // Whole pixels, so that rounding can't put the crop outside of the image.
+    final crop = Rect.fromLTRB(
+      (_crop.left * size.width).roundToDouble(),
+      (_crop.top * size.height).roundToDouble(),
+      (_crop.right * size.width).roundToDouble(),
+      (_crop.bottom * size.height).roundToDouble(),
+    );
     setState(() => _saving = true);
     try {
-      final cropped = await cropSticker(
-        state.getCropRect()!,
-        state.rawImageData,
-        widget.pack,
-        widget.index,
-        _editorController.rotateDegrees,
+      final cropped = await cropStickerFile(
+        crop,
+        widget.imagePath,
+        _quarterTurns % 4 * 90.0,
         stretch: _stretch,
         lossless: true,
       );

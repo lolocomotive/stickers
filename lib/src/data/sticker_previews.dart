@@ -40,7 +40,13 @@ abstract final class StickerPreviews {
   static Future<void> load() async {
     try {
       await for (final entry in Directory(previewsDir).list(recursive: true)) {
-        if (entry is File && entry.path.endsWith(".webp")) _ready.add(relativePath(entry.path, previewsDir));
+        if (entry is! File) continue;
+        if (entry.path.endsWith(".webp")) {
+          _ready.add(relativePath(entry.path, previewsDir));
+        } else {
+          // Left behind when the app was closed while creating it.
+          await entry.delete();
+        }
       }
     } catch (e) {
       debugPrint("Couldn't list previews: $e");
@@ -81,7 +87,8 @@ abstract final class StickerPreviews {
 
   /// The next preview to create, if there is one and it can be created now.
   static String? _next() {
-    if (_creating.length == _maxCreating) return null;
+    // The others are created once they are needed again.
+    if (_creating.length == _maxCreating || !settings.animateStickers.value) return null;
     // The last requested ones are the most likely to still be shown.
     final requested = _requests.keys.where((name) => !_creating.contains(name)).lastOrNull;
     if (requested != null) return requested;
@@ -126,8 +133,10 @@ abstract final class StickerPreviews {
   }
 
   /// Deletes the preview of the sticker at [source]. Must be called when the sticker is deleted or overwritten.
-  static Future<void> remove(String source) async {
-    final name = relativePath(source, packsDir);
+  static Future<void> remove(String source) => _remove(relativePath(source, packsDir));
+
+  static Future<void> _remove(String name) async {
+    _later.remove(name);
     final request = _requests.remove(name);
     if (!_creating.contains(name)) request?.complete(null);
     _unavailable.remove(name);
@@ -143,7 +152,7 @@ abstract final class StickerPreviews {
     }
   }
 
-  /// Deletes the previews of stickers that aren't in [packs].
+  /// Deletes the previews of stickers that aren't in [packs], including those still being created.
   static Future<void> retain(List<StickerPack> packs) async {
     final used = {
       for (final pack in packs) ...[
@@ -151,10 +160,11 @@ abstract final class StickerPreviews {
         if (pack.trayIcon != null) relativePath(pack.trayIcon!, packsDir),
       ],
     };
-    for (final name in _ready.difference(used)) {
-      _ready.remove(name);
-      await _delete(name);
+    for (final name in {..._ready, ..._unavailable, ..._requests.keys, ..._later}.difference(used)) {
+      await _remove(name);
     }
+    final directories = {for (final pack in packs) baseName(pack.directory)};
+    await clearDirectory(Directory(previewsDir), where: (entry) => !directories.contains(baseName(entry.path)));
   }
 
   /// Whether the sticker at [file] is animated, according to the header of the WebP image.

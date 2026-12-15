@@ -186,37 +186,20 @@ class StickersAppState extends State<StickersApp> {
   Future<void> _processMedia(SharedMedia media) async {
     if (media.attachments == null || media.attachments!.isEmpty) return;
 
-    final packAttachments = media.attachments!.where((a) {
-      if (a == null) return false;
-      final p = a.path.toLowerCase();
-      return p.endsWith(".stickify") || p.endsWith(".zip") || p.endsWith(".wastickers");
-    }).toList();
-
-    if (packAttachments.isNotEmpty) {
-      for (final attachment in packAttachments) {
-        try {
-          await importPack(File(attachment!.path));
-          if (mounted) setState(() {});
-          homeState?.update();
-        } on Exception catch (e, st) {
-          debugPrint(e.toString());
-          debugPrintStack(stackTrace: st);
-          if (mounted) {
-            showDialog(
-                context: navigatorKey.currentState!.context,
-                builder: (context) => ErrorDialog(
-                      message: AppLocalizations.of(context)!.checkIfFileValid,
-                      title: AppLocalizations.of(context)!.importError,
-                    ));
-          }
-        } finally {
-          await deleteTemporaryFile(attachment!.path);
-        }
-      }
+    final packPaths = [
+      for (final attachment in media.attachments!)
+        if (attachment != null && isSupportedPack(attachment.path)) attachment.path,
+    ];
+    if (packPaths.isNotEmpty) {
+      await importPacksWithProgress(navigatorKey.currentState!, packPaths);
       return;
     }
 
-    if (media.attachments!.first!.type != SharedAttachmentType.image) {
+    final attachment = media.attachments!.first!;
+    // The type isn't always known.
+    final isVideo = attachment.type == SharedAttachmentType.video || isSupportedVideo(attachment.path);
+    final isImage = attachment.type == SharedAttachmentType.image || isSupportedImage(attachment.path);
+    if (!isVideo && !isImage) {
       if (mounted) {
         showDialog(
             context: navigatorKey.currentState!.context,
@@ -228,7 +211,8 @@ class StickersAppState extends State<StickersApp> {
       return;
     }
     this.media = media;
-    if (settings.quickMode.value) {
+    // Animated stickers have to be trimmed first.
+    if (settings.quickMode.value && !isVideo && !isGif(attachment.path)) {
       _quickAdd(media, settings.defaultTitle.value, settings.defaultAuthor.value);
       this.media = null;
     }

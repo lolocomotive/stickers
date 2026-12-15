@@ -1,5 +1,6 @@
 package de.loicezt.stickers.video
 
+import android.graphics.RectF
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaExtractor
@@ -24,6 +25,7 @@ import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeoutException
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Data class to hold all progress information.
@@ -57,6 +59,9 @@ class CropAndScale {
     companion object {
         private const val LOG_TAG = "CropAndScale"
         private const val TARGET_LONGEST_SIDE = 512
+
+        /** The sticker can have less, which is chosen when it's encoded. */
+        private const val MAX_FPS = 30
     }
 
     /**
@@ -66,14 +71,13 @@ class CropAndScale {
      * @param outputFile The destination for the transcoded MP4 file.
      * @param startTimeUs The start time for the trim in microseconds. If null, starts from the beginning.
      * @param endTimeUs The end time for the trim in microseconds. If null, goes to the end.
-     * @param maxFps The maximum frames per second for the output video. If null, uses original FPS.
+     * @param cropLeft The crop is a fraction of the video after it's rotated clockwise by [rotationDegrees].
      */
     fun start(
         inputFile: File,
         outputFile: File,
         startTimeUs: Long,
         endTimeUs: Long,
-        maxFps: Int,
         speed: Double = 1.0,
         cropLeft: Float = 0f,
         cropTop: Float = 0f,
@@ -98,7 +102,6 @@ class CropAndScale {
                     outputFile,
                     startTimeUs,
                     endTimeUs,
-                    maxFps,
                     speed,
                     cropLeft,
                     cropTop,
@@ -142,7 +145,6 @@ class CropAndScale {
         outputFile: File,
         startTimeUs: Long,
         endTimeUs: Long,
-        maxFps: Int,
         speed: Double,
         cropLeft: Float,
         cropTop: Float,
@@ -190,9 +192,10 @@ class CropAndScale {
             val originalFrameRate = if (inputFormat.containsKey(MediaFormat.KEY_FRAME_RATE)) {
                 inputFormat.getInteger(MediaFormat.KEY_FRAME_RATE)
             } else {
-                24
+                MAX_FPS
             }
-            val targetFrameRate = min(maxFps, originalFrameRate)
+            val limiter = FrameRateLimiter(originalFrameRate * safeSpeed, MAX_FPS)
+            val targetFrameRate = limiter.fps.roundToInt().coerceAtLeast(1)
             val totalFrames = ((trimmedDurationUs / 1_000_000.0) * targetFrameRate).toInt()
             _progress.value = ProgressState(totalFrames = totalFrames)
 
@@ -212,12 +215,19 @@ class CropAndScale {
                 rotatedHeight = videoHeight
             }
 
-            val cropWidthRatio = (cropRight - cropLeft).coerceIn(0.01f, 1.0f)
-            val cropHeightRatio = (cropBottom - cropTop).coerceIn(0.01f, 1.0f)
+            val normRotation = ((rotationDegrees % 360) + 360) % 360
+            // The crop in the video before it's rotated.
+            val sourceCrop = when (normRotation) {
+                90 -> RectF(cropTop, 1 - cropRight, cropBottom, 1 - cropLeft)
+                180 -> RectF(1 - cropRight, 1 - cropBottom, 1 - cropLeft, 1 - cropTop)
+                270 -> RectF(1 - cropBottom, cropLeft, 1 - cropTop, cropRight)
+                else -> RectF(cropLeft, cropTop, cropRight, cropBottom)
+            }
+            val cropWidthRatio = sourceCrop.width().coerceIn(0.01f, 1.0f)
+            val cropHeightRatio = sourceCrop.height().coerceIn(0.01f, 1.0f)
 
             val effectiveRotatedWidth: Int
             val effectiveRotatedHeight: Int
-            val normRotation = ((rotationDegrees % 360) + 360) % 360
             if (normRotation == 90 || normRotation == 270) {
                 effectiveRotatedWidth = (rotatedHeight * cropHeightRatio).toInt()
                 effectiveRotatedHeight = (rotatedWidth * cropWidthRatio).toInt()
@@ -261,7 +271,9 @@ class CropAndScale {
             encoder.start()
 
             glProcessor.setup(encoderInputSurface, finalOutputWidth, finalOutputHeight)
-            glProcessor.setCropAndRotation(cropLeft, cropTop, cropRight, cropBottom, normRotation)
+            glProcessor.setCropAndRotation(
+                sourceCrop.left, sourceCrop.top, sourceCrop.right, sourceCrop.bottom, normRotation
+            )
             decoder = MediaCodec.createDecoderByType(inputFormat.getString(MediaFormat.KEY_MIME)!!)
             decoder.configure(inputFormat, glProcessor.decoderInputSurface, null, 0)
             decoder.start()
@@ -292,8 +304,6 @@ class CropAndScale {
             var isInputDone = false
             var isDecoderOutputDone = false
             var currentFrame = 0
-            var lastRenderedTimestampNs = -1L
-            val frameIntervalNs = 1_000_000_000L / targetFrameRate
 
             while (!isDecoderOutputDone && currentCoroutineContext().isActive) {
                 if (!isInputDone) {
@@ -327,25 +337,15 @@ class CropAndScale {
                     val isFrameInRange = decoderBufferInfo.size > 0 &&
                             decoderBufferInfo.presentationTimeUs >= effectiveStartTimeUs
 
-                    // Frame dropping
-                    var renderThisFrame = isFrameInRange
-                    if (isFrameInRange) {
-                        val currentTimestampNs =
-                            (((decoderBufferInfo.presentationTimeUs - effectiveStartTimeUs) * 1000L) / safeSpeed).toLong()
-                        if (lastRenderedTimestampNs != -1L && currentTimestampNs - lastRenderedTimestampNs < frameIntervalNs) {
-                            renderThisFrame = false
-                        } else {
-                            lastRenderedTimestampNs = currentTimestampNs
-                        }
-                    }
+                    val adjustedTimestampUs =
+                        ((decoderBufferInfo.presentationTimeUs - effectiveStartTimeUs) / safeSpeed).toLong()
+                    val renderThisFrame = isFrameInRange && limiter.keeps(adjustedTimestampUs)
 
                     decoder.releaseOutputBuffer(outputBufferIndex, renderThisFrame)
 
                     if (renderThisFrame) {
                         try {
                             glProcessor.awaitNewFrame()
-                            val adjustedTimestampUs =
-                                ((decoderBufferInfo.presentationTimeUs - effectiveStartTimeUs) / safeSpeed).toLong()
                             val timestampNs = adjustedTimestampUs * 1000L
                             glProcessor.drawFrame(timestampNs)
 
