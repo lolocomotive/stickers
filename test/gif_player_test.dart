@@ -62,4 +62,18 @@ void main() {
 
     player.dispose();
   });
+
+  testWidgets("GIFs with a single frame are shown", (tester) async {
+    final path = "${dir.path}/a.gif";
+    File(path).writeAsBytesSync(img.encodeGif(img.Image(width: 4, height: 4)..clear(img.ColorRgb8(200, 0, 0))));
+    final info = GifInfo(size: const Size(4, 4), frameDurations: const [Duration(milliseconds: 100)]);
+    final pixels = await tester.runAsync(() async {
+      final player = GifPlayer(path, info);
+      await Future.delayed(const Duration(milliseconds: 200));
+      final pixels = await player.image?.toByteData();
+      player.dispose();
+      return pixels;
+    });
+    expect(pixels?.getUint8(0), 200);
+  });
 }

@@ -104,8 +104,12 @@ class _StickerViewState extends State<StickerView> with SingleTickerProviderStat
     _codec = null;
     final descriptor = await ui.ImageDescriptor.encoded(_buffer!);
     final codec = await descriptor.instantiateCodec();
+    final isAnimated = codec.frameCount > 1;
     descriptor.dispose();
-    if (!mounted) return codec.dispose();
+    if (!mounted || !isAnimated) codec.dispose();
+    if (!mounted) return;
+    // Possible if the file is damaged. The codec of a single frame can't be used without the descriptor.
+    if (!isAnimated) throw const FormatException('Only one frame can be decoded');
     _codec = codec;
     _shownAt = _nextAt = _duration * (time.inMicroseconds ~/ _duration.inMicroseconds);
   }

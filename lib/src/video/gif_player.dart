@@ -70,7 +70,8 @@ class GifPlayer extends ChangeNotifier {
       final buffer = await ui.ImmutableBuffer.fromUint8List(await File(path).readAsBytes());
       final descriptor = await ui.ImageDescriptor.encoded(buffer);
       final codec = await descriptor.instantiateCodec();
-      descriptor.dispose();
+      // With a single frame, the codec still needs the descriptor to decode it, and would crash the app.
+      if (codec.frameCount > 1) descriptor.dispose();
       buffer.dispose();
       if (_isDisposed) return codec.dispose();
       _codec = codec;
