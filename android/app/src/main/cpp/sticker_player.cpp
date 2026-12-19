@@ -124,9 +124,10 @@ void deleteJob(Job *job) {
     delete job;
 }
 
-std::mutex mutex;
-std::condition_variable added;
-std::deque<std::pair<Job *, int>> tasks;
+// Never destroyed, as the threads still use them when the process exits, which could then wait for them forever.
+auto &mutex = *new std::mutex();
+auto &added = *new std::condition_variable();
+auto &tasks = *new std::deque<std::pair<Job *, int>>();
 
 [[noreturn]] void work() {
     // Drawing the app comes first.
