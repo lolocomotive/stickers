@@ -67,9 +67,10 @@ class _FontsManagerPageState extends State<FontsManagerPage> {
                   onPressed: () async {
                     final shouldDelete = await showDialog(
                         context: context, builder: (context) => DeleteConfirmDialog(FontsRegistry.at(i).family));
-                    if (shouldDelete) {
+                    // Null if the dialog was dismissed.
+                    if (shouldDelete == true) {
                       await FontsRegistry.delete(FontsRegistry.at(i).family);
-                      setState(() {});
+                      if (mounted) setState(() {});
                     }
                   },
                   icon: Icon(Icons.delete),

@@ -960,6 +960,7 @@ class _EditPageState extends State<EditPage> {
       _pickedColor = await showDialog(
           context: context,
           builder: (context) => EyedropperDialog(_rbKey.currentContext!.findRenderObject() as RenderRepaintBoundary));
+      if (_pickedColor == null || !mounted) return;
       c = _pickedColor!;
     }
     setState(() {

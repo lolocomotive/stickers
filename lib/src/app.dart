@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -49,7 +50,7 @@ class StickersAppState extends State<StickersApp> {
       debugPrint("Initial Media received");
       await _processMedia(media!);
       setState(() {});
-      homeState?.setState(() {});
+      homeState?.update();
     }
     handler.sharedMediaStream.listen((SharedMedia media) async {
       navigatorKey.currentState!.pushNamedAndRemoveUntil('/', (Route<dynamic> route) => false);
@@ -57,7 +58,7 @@ class StickersAppState extends State<StickersApp> {
       debugPrint("Media Stream received");
       await _processMedia(media);
       setState(() {});
-      homeState?.setState(() {});
+      homeState?.update();
     });
     if (!mounted) return;
 
@@ -183,6 +184,15 @@ class StickersAppState extends State<StickersApp> {
     );
   }
 
+  /// The navigator only exists once the translations are loaded, which can take longer than receiving the media the app
+  /// was opened with.
+  Future<NavigatorState> _waitForNavigator() async {
+    while (navigatorKey.currentState == null) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    return navigatorKey.currentState!;
+  }
+
   Future<void> _processMedia(SharedMedia media) async {
     if (media.attachments == null || media.attachments!.isEmpty) return;
 
@@ -191,7 +201,7 @@ class StickersAppState extends State<StickersApp> {
         if (attachment != null && isSupportedPack(attachment.path)) attachment.path,
     ];
     if (packPaths.isNotEmpty) {
-      await importPacksWithProgress(navigatorKey.currentState!, packPaths);
+      await importPacksWithProgress(await _waitForNavigator(), packPaths);
       return;
     }
 
@@ -200,9 +210,10 @@ class StickersAppState extends State<StickersApp> {
     final isVideo = attachment.type == SharedAttachmentType.video || isSupportedVideo(attachment.path);
     final isImage = attachment.type == SharedAttachmentType.image || isSupportedImage(attachment.path);
     if (!isVideo && !isImage) {
-      if (mounted) {
+      final navigator = await _waitForNavigator();
+      if (navigator.mounted) {
         showDialog(
-            context: navigatorKey.currentState!.context,
+            context: navigator.context,
             builder: (context) => ErrorDialog(
                   message: AppLocalizations.of(context)!.unrecognizedFormat,
                   title: AppLocalizations.of(context)!.unrecognizedFormat,
@@ -220,8 +231,27 @@ class StickersAppState extends State<StickersApp> {
 
   Future<void> _quickAdd(SharedMedia media, String defaultTitle, String defaultAuthor) async {
     final path = media.attachments!.first!.path;
-    final rawImageData = await File(path).readAsBytes();
-    await deleteTemporaryFile(path);
+    final Uint8List cropped;
+    try {
+      final img = await decodeImageFromList(await File(path).readAsBytes());
+      final cropRect = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
+      img.dispose();
+      cropped = await cropStickerFile(cropRect, path, 0);
+    } catch (e) {
+      debugPrint("Couldn't add $path: $e");
+      final navigator = await _waitForNavigator();
+      if (!navigator.mounted) return;
+      showDialog(
+        context: navigator.context,
+        builder: (context) => ErrorDialog(
+          title: AppLocalizations.of(context)!.couldntLoadMedia,
+          message: AppLocalizations.of(context)!.checkIfFileValid,
+        ),
+      );
+      return;
+    } finally {
+      await deleteTemporaryFile(path);
+    }
     final pack = packs.firstWhere((pack) => pack.stickers.length < 30 && !pack.animated, orElse: () {
       final pack = StickerPack(
         defaultTitle,
@@ -235,13 +265,9 @@ class StickersAppState extends State<StickersApp> {
       savePacks(packs);
       return pack;
     });
-    final index = pack.stickers.length;
-    final img = await decodeImageFromList(rawImageData);
-    final cropRect = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
-    final cropped = await cropSticker(cropRect, rawImageData, pack, index, 0);
     await addToPack(pack, cropped);
 
-    navigatorKey.currentState!.pushNamed("/pack", arguments: pack).then((value) {
+    (await _waitForNavigator()).pushNamed("/pack", arguments: pack).then((value) {
       if (homeState != null) {
         homeState!.update();
       }

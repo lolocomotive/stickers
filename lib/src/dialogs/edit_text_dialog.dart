@@ -632,6 +632,7 @@ class _TextEditingDialogState extends State<TextEditingDialog> {
           context: context,
           builder: (context) => EyedropperDialog(
               widget.rbKey.currentContext!.findRenderObject() as RenderRepaintBoundary));
+      if (_pickedColor == null || !mounted) return;
       color = _pickedColor!;
     }
     setState(() {
@@ -645,6 +646,7 @@ class _TextEditingDialogState extends State<TextEditingDialog> {
           context: context,
           builder: (context) => EyedropperDialog(
               widget.rbKey.currentContext!.findRenderObject() as RenderRepaintBoundary));
+      if (_pickedColor == null || !mounted) return;
       color = _pickedColor!;
     }
     setState(() {
@@ -658,6 +660,7 @@ class _TextEditingDialogState extends State<TextEditingDialog> {
           context: context,
           builder: (context) => EyedropperDialog(
               widget.rbKey.currentContext!.findRenderObject() as RenderRepaintBoundary));
+      if (_pickedColor == null || !mounted) return;
       color = _pickedColor!;
     }
     setState(() {

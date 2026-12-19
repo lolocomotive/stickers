@@ -61,6 +61,9 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
         widget.pack.trayIcon ?? (widget.pack.stickers.isNotEmpty ? widget.pack.stickers.first.source : null);
     final bool hasValidTray = trayPath != null && File(trayPath).existsSync();
 
+    // A copy, as the list is built lazily, when some may have been deleted.
+    final stickers = widget.pack.stickers.toList();
+
     _content = Container(
       foregroundDecoration: widget.isSelected ? selectionDecoration(context, radius: 20) : null,
       child: InkWell(
@@ -151,7 +154,7 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     itemBuilder: (context, index) {
-                      var sticker = widget.pack.stickers[index];
+                      final sticker = stickers[index];
                       return Padding(
                         padding: const EdgeInsets.all(8.0),
                         child: Container(
@@ -177,7 +180,7 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
                         ),
                       );
                     },
-                    itemCount: widget.pack.stickers.length,
+                    itemCount: stickers.length,
                   ),
                 ),
               ),

@@ -86,11 +86,14 @@ class StickerPacksPageState extends State<StickerPacksPage> {
     );
 
     if (confirmed == true) {
-      for (final pack in _selectedPacks.toList()) {
-        await deletePack(pack);
-      }
+      final deleted = _selectedPacks.toList();
+      // Right away, as deleting the files takes a while, during which the list must not show them.
+      packs.removeWhere(deleted.contains);
       _selectedPacks.clear();
       if (mounted) setState(() {});
+      for (final pack in deleted) {
+        await deletePack(pack);
+      }
     }
   }
 
@@ -163,6 +166,8 @@ class StickerPacksPageState extends State<StickerPacksPage> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   FloatingActionButton(
+                    // Each tag must be unique, and the other button has the default one.
+                    heroTag: null,
                     tooltip: AppLocalizations.of(context)!.import,
                     onPressed: () async {
                       // Filtering by extension would hide .wastickers and .stickify files, as Android only knows how to
@@ -230,19 +235,23 @@ class StickerPacksPageState extends State<StickerPacksPage> {
                 onSelectionChanged: _setPackSelection,
                 child: ListView.separated(
                   separatorBuilder: (context, index) => Container(),
-                  itemBuilder: (context, index) => DragSelectItem(
-                    index: index,
-                    child: StickerPackPreviewCard(
-                      packs[index],
-                      () {
-                        setState(() {});
-                      },
-                      isSelectionMode: _isSelectionMode,
-                      isSelected: _selectedPacks.contains(packs[index]),
-                      onToggleSelect: () => _togglePackSelection(packs[index]),
-                      onLongPress: () => DragSelectRegion.start(context, index),
-                    ),
-                  ),
+                  itemBuilder: (context, index) {
+                    // The packs can change before the callbacks are called.
+                    final pack = packs[index];
+                    return DragSelectItem(
+                      index: index,
+                      child: StickerPackPreviewCard(
+                        pack,
+                        () {
+                          setState(() {});
+                        },
+                        isSelectionMode: _isSelectionMode,
+                        isSelected: _selectedPacks.contains(pack),
+                        onToggleSelect: () => _togglePackSelection(pack),
+                        onLongPress: () => DragSelectRegion.start(context, index),
+                      ),
+                    );
+                  },
                   itemCount: packs.length,
                 ),
               ),
