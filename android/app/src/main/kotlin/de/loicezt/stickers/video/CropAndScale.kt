@@ -16,7 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
@@ -278,97 +278,118 @@ class CropAndScale {
             decoder.configure(inputFormat, glProcessor.decoderInputSurface, null, 0)
             decoder.start()
 
-            var videoTrackMuxerIndex = -1
-            var isMuxerStarted = false
-            val encoderDone = Job()
-            scope.launch(transcoderExecutor.asCoroutineDispatcher()) {
-                val bufferInfo = MediaCodec.BufferInfo()
-                while (isActive) {
-                    val bufferIndex = encoder.dequeueOutputBuffer(bufferInfo, 10000L)
-                    if (bufferIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                        videoTrackMuxerIndex = muxer.addTrack(encoder.outputFormat)
-                        muxer.start()
-                        isMuxerStarted = true
-                    } else if (bufferIndex >= 0) {
-                        if (!isMuxerStarted) throw IllegalStateException("Muxer not started")
-                        val encodedData = encoder.getOutputBuffer(bufferIndex)!!
-                        muxer.writeSampleData(videoTrackMuxerIndex, encodedData, bufferInfo)
-                        encoder.releaseOutputBuffer(bufferIndex, false)
-                        if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
-                    }
+            // The writer is a child of this job, so that its errors end up here instead of crashing the
+            // app, and so that it's done with the codecs before they are released.
+            coroutineScope {
+                launch(transcoderExecutor.asCoroutineDispatcher()) {
+                    writeEncodedFrames(encoder, muxer) { isActive }
                 }
-                encoderDone.complete()
-            }
 
-            val decoderBufferInfo = MediaCodec.BufferInfo()
-            var isInputDone = false
-            var isDecoderOutputDone = false
-            var currentFrame = 0
+                val decoderBufferInfo = MediaCodec.BufferInfo()
+                var isInputDone = false
+                var isDecoderOutputDone = false
+                var currentFrame = 0
 
-            while (!isDecoderOutputDone && currentCoroutineContext().isActive) {
-                if (!isInputDone) {
-                    val inputBufferIndex = decoder.dequeueInputBuffer(10000L)
-                    if (inputBufferIndex >= 0) {
-                        val sampleTime = extractor.sampleTime
-                        if (sampleTime < 0 || sampleTime > effectiveEndTimeUs) {
-                            decoder.queueInputBuffer(
-                                inputBufferIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM
-                            )
-                            isInputDone = true
-                        } else {
-                            val sampleSize = extractor.readSampleData(
-                                decoder.getInputBuffer(inputBufferIndex)!!, 0
-                            )
-                            decoder.queueInputBuffer(
-                                inputBufferIndex, 0, sampleSize, sampleTime, 0
-                            )
-                            extractor.advance()
+                while (!isDecoderOutputDone && isActive) {
+                    if (!isInputDone) {
+                        val inputBufferIndex = decoder.dequeueInputBuffer(10000L)
+                        if (inputBufferIndex >= 0) {
+                            val sampleTime = extractor.sampleTime
+                            if (sampleTime < 0 || sampleTime > effectiveEndTimeUs) {
+                                decoder.queueInputBuffer(
+                                    inputBufferIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                                )
+                                isInputDone = true
+                            } else {
+                                val sampleSize = extractor.readSampleData(
+                                    decoder.getInputBuffer(inputBufferIndex)!!, 0
+                                )
+                                decoder.queueInputBuffer(
+                                    inputBufferIndex, 0, sampleSize, sampleTime, 0
+                                )
+                                extractor.advance()
+                            }
                         }
                     }
-                }
 
-                val outputBufferIndex = decoder.dequeueOutputBuffer(decoderBufferInfo, 10000L)
-                if (outputBufferIndex >= 0) {
-                    if (decoderBufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
-                        encoder.signalEndOfInputStream()
-                        isDecoderOutputDone = true
-                    }
+                    val outputBufferIndex = decoder.dequeueOutputBuffer(decoderBufferInfo, 10000L)
+                    if (outputBufferIndex >= 0) {
+                        if (decoderBufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+                            encoder.signalEndOfInputStream()
+                            isDecoderOutputDone = true
+                        }
 
-                    val isFrameInRange = decoderBufferInfo.size > 0 &&
-                            decoderBufferInfo.presentationTimeUs >= effectiveStartTimeUs
+                        val isFrameInRange = decoderBufferInfo.size > 0 &&
+                                decoderBufferInfo.presentationTimeUs >= effectiveStartTimeUs
 
-                    val adjustedTimestampUs =
-                        ((decoderBufferInfo.presentationTimeUs - effectiveStartTimeUs) / safeSpeed).toLong()
-                    val renderThisFrame = isFrameInRange && limiter.keeps(adjustedTimestampUs)
+                        val adjustedTimestampUs =
+                            ((decoderBufferInfo.presentationTimeUs - effectiveStartTimeUs) / safeSpeed).toLong()
+                        val renderThisFrame = isFrameInRange && limiter.keeps(adjustedTimestampUs)
 
-                    decoder.releaseOutputBuffer(outputBufferIndex, renderThisFrame)
+                        decoder.releaseOutputBuffer(outputBufferIndex, renderThisFrame)
 
-                    if (renderThisFrame) {
-                        try {
-                            glProcessor.awaitNewFrame()
-                            val timestampNs = adjustedTimestampUs * 1000L
-                            glProcessor.drawFrame(timestampNs)
+                        if (renderThisFrame) {
+                            try {
+                                glProcessor.awaitNewFrame()
+                                val timestampNs = adjustedTimestampUs * 1000L
+                                glProcessor.drawFrame(timestampNs)
 
-                            currentFrame++
-                            val progressPercentage =
-                                (adjustedTimestampUs.toFloat() / trimmedDurationUs.toFloat()).coerceIn(0f, 1f)
-                            _progress.value =
-                                ProgressState(progressPercentage, currentFrame, totalFrames)
+                                currentFrame++
+                                val progressPercentage =
+                                    (adjustedTimestampUs.toFloat() / trimmedDurationUs.toFloat()).coerceIn(0f, 1f)
+                                _progress.value =
+                                    ProgressState(progressPercentage, currentFrame, totalFrames)
 
-                        } catch (e: TimeoutException) {
-                            Log.w(LOG_TAG, "Timeout waiting for frame.")
+                            } catch (e: TimeoutException) {
+                                Log.w(LOG_TAG, "Timeout waiting for frame.")
+                            }
                         }
                     }
                 }
             }
-            encoderDone.join()
+            // Finishes the file. Fails if it's incomplete, unlike when releasing.
+            muxer.stop()
         } finally {
-            extractor.release()
-            decoder?.stop(); decoder?.release()
-            encoder?.stop(); encoder?.release()
-            muxer?.stop(); muxer?.release()
-            glProcessor.release()
+            // Each can fail if something went wrong before, which must not hide the original error
+            // or keep the others from being released.
+            release("extractor") { extractor.release() }
+            release("decoder") { decoder?.release() }
+            release("encoder") { encoder?.release() }
+            release("muxer") { muxer?.release() }
+            release("OpenGL") { glProcessor.release() }
             transcoderExecutor.shutdown()
+        }
+    }
+
+    /** Writes what comes out of [encoder] to [muxer] until the end of the stream. */
+    private fun writeEncodedFrames(encoder: MediaCodec, muxer: MediaMuxer, isActive: () -> Boolean) {
+        val bufferInfo = MediaCodec.BufferInfo()
+        var trackIndex = -1
+        while (isActive()) {
+            val bufferIndex = encoder.dequeueOutputBuffer(bufferInfo, 10000L)
+            if (bufferIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                trackIndex = muxer.addTrack(encoder.outputFormat)
+                muxer.start()
+            } else if (bufferIndex >= 0) {
+                // The codec config is already in the output format, and some encoders send it before
+                // the format. The buffer that ends the stream can be empty and without a valid time.
+                val isConfig = bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
+                if (!isConfig && bufferInfo.size > 0) {
+                    if (trackIndex == -1) throw IllegalStateException("Muxer not started")
+                    val encodedData = encoder.getOutputBuffer(bufferIndex)!!
+                    muxer.writeSampleData(trackIndex, encodedData, bufferInfo)
+                }
+                encoder.releaseOutputBuffer(bufferIndex, false)
+                if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+            }
+        }
+    }
+
+    private inline fun release(name: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Could not release the $name", e)
         }
     }
 }
