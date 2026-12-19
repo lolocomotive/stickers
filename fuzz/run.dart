@@ -21,6 +21,7 @@ Usage: dart run fuzz/run.dart [options]
   --seed=N      Repeats the choices of a previous run
   --device=ID   An emulator, as listed by adb devices
   --no-build    Uses the last build
+  --restart=CMD Starts the emulator again if it stops, which is tried as long as the app could be used in between
   --strict      Also fails for warnings, like assertions that only exist in debug builds""";
 
 /// How long the app may take for a step. The slowest ones are gestures of a second.
@@ -31,7 +32,7 @@ late final String _device;
 Future<void> main(List<String> arguments) async {
   final options = <String, String>{};
   for (final argument in arguments) {
-    final match = RegExp(r"^--(minutes|session|seed|device)=(.+)$|^--(no-build|strict)$").firstMatch(argument);
+    final match = RegExp(r"^--(minutes|session|seed|device|restart)=(.+)$|^--(no-build|strict)$").firstMatch(argument);
     if (match == null) {
       stderr.writeln(_usage);
       exit(64);
@@ -50,9 +51,7 @@ Future<void> main(List<String> arguments) async {
   }
 
   if (!options.containsKey("no-build")) await _build();
-  await _adb(["install", "-r", "-g", _apk]);
-  await _adb(["shell", "rm", "-rf", _deviceDir]);
-  await _adb(["push", "fuzz/media", _deviceDir]);
+  await _install();
 
   final output = Directory("build/fuzz");
   if (output.existsSync()) output.deleteSync(recursive: true);
@@ -61,20 +60,26 @@ Future<void> main(List<String> arguments) async {
   print("Fuzzing for ${duration.inSeconds} s with --seed=$seed");
   final report = _Report(output, seed, isStrict: options.containsKey("strict"));
   final watch = Stopwatch()..start();
-  try {
-    var wasRestarted = false;
-    for (var i = 0; watch.elapsed < duration; i++) {
-      final left = duration - watch.elapsed;
-      // Every other time, the app starts with what it saved before.
-      final current = _Session(report, i, seed + i, keepData: i.isOdd || wasRestarted);
+  var wasRestarted = false;
+  var restarts = 0, stepsBefore = 0;
+  for (var i = 0; watch.elapsed < duration; i++) {
+    final left = duration - watch.elapsed;
+    // Every other time, the app starts with what it saved before.
+    final current = _Session(report, i, seed + i, keepData: i.isOdd || wasRestarted);
+    try {
       await current.run(left < session ? left : session);
       wasRestarted = current._isRestarting;
+    } on _EmulatorLost {
+      // Not the fault of the app, but what was found until then still counts.
+      stderr.writeln("The emulator stopped after ${watch.elapsed.inSeconds} s");
+      final command = options["restart"];
+      if (command == null || report.steps == stepsBefore || !await _restartEmulator(command, ++restarts, output)) {
+        await report.finish();
+        exit(2);
+      }
+      stepsBefore = report.steps;
+      wasRestarted = false;
     }
-  } on _EmulatorLost {
-    // Not the fault of the app, but what was found until then still counts.
-    stderr.writeln("The emulator stopped after ${watch.elapsed.inSeconds} s");
-    await report.finish();
-    exit(2);
   }
   exit(await report.finish() ? 0 : 1);
 }
@@ -96,6 +101,36 @@ Future<void> _build() async {
   if (code != 0) exit(code);
 }
 
+Future<void> _install() async {
+  await _adb(["install", "-r", "-g", _apk], timeout: const Duration(minutes: 5));
+  await _adb(["shell", "rm", "-rf", _deviceDir]);
+  await _adb(["push", "fuzz/media", _deviceDir]);
+}
+
+/// Returns false if it doesn't work. What the emulator prints may say why it stopped.
+Future<bool> _restartEmulator(String command, int count, Directory output) async {
+  final log = "${output.path}/emulator_$count.log";
+  await Process.start("sh", ["-c", "($command) > $log 2>&1"], mode: ProcessStartMode.detached);
+  final watch = Stopwatch()..start();
+  while (watch.elapsed < const Duration(minutes: 5)) {
+    await Future<void>.delayed(const Duration(seconds: 3));
+    try {
+      if ((await _adb(["shell", "getprop", "sys.boot_completed"], canFail: true)).trim() != "1") continue;
+      // It's slow just after starting.
+      await Future<void>.delayed(const Duration(seconds: 10));
+      await _install();
+      print("Started the emulator again");
+      return true;
+    } on _EmulatorLost {
+      // Not started yet.
+    } on ProcessException {
+      // Some services of Android start later.
+    }
+  }
+  stderr.writeln("Couldn't start the emulator again, see $log");
+  return false;
+}
+
 Future<String> _findEmulator() async {
   final result = await Process.run("adb", ["devices"]);
   final emulators = RegExp(r"^(emulator-\d+)\s+device", multiLine: true).allMatches(result.stdout as String).toList();
@@ -104,15 +139,28 @@ Future<String> _findEmulator() async {
   exit(1);
 }
 
-Future<String> _adb(List<String> arguments, {bool canFail = false}) async {
-  final result = await Process.run("adb", ["-s", _device, ...arguments], stdoutEncoding: utf8, stderrEncoding: utf8);
-  if (result.exitCode != 0 && (result.stderr as String).contains(RegExp(r"device .*(not found|offline)|no devices"))) {
+Future<String> _adb(
+  List<String> arguments, {
+  bool canFail = false,
+  Duration timeout = const Duration(minutes: 1),
+}) async {
+  final process = await Process.start("adb", ["-s", _device, ...arguments]);
+  const decoder = Utf8Decoder(allowMalformed: true);
+  final outputs = [process.stdout, process.stderr].map((stream) => stream.transform(decoder).join()).toList();
+  // It waits forever if the emulator hangs.
+  final exitCode = await process.exitCode.timeout(
+    timeout,
+    onTimeout: () {
+      process.kill();
+      throw const _EmulatorLost();
+    },
+  );
+  final [stdout, stderr] = await Future.wait(outputs);
+  if (exitCode != 0 && stderr.contains(RegExp(r"device .*(not found|offline)|no devices|error: closed"))) {
     throw const _EmulatorLost();
   }
-  if (result.exitCode != 0 && !canFail) {
-    throw ProcessException("adb", arguments, "${result.stdout}${result.stderr}", result.exitCode);
-  }
-  return result.stdout as String;
+  if (exitCode != 0 && !canFail) throw ProcessException("adb", arguments, "$stdout$stderr", exitCode);
+  return stdout;
 }
 
 class _EmulatorLost implements Exception {
@@ -166,6 +214,20 @@ class _Session {
         .asFuture<void>();
     logcat.stderr.drain<void>().ignore();
 
+    try {
+      await _watch(duration);
+    } finally {
+      logcat.kill();
+      await reading;
+      await logFile.close();
+    }
+    if (report.steps == 0) {
+      stderr.writeln("The monkey didn't start, see ${report.output.path}/session_$index.log");
+      exit(1);
+    }
+  }
+
+  Future<void> _watch(Duration duration) async {
     final watch = Stopwatch()..start();
     _sinceStep.start();
     await _open();
@@ -193,13 +255,6 @@ class _Session {
     // Lets what follows a crash arrive.
     if (_hasCrashed) await Future<void>.delayed(const Duration(seconds: 2));
     await _adb(["shell", "am", "force-stop", _package]);
-    logcat.kill();
-    await reading;
-    await logFile.close();
-    if (report.steps == 0) {
-      stderr.writeln("The monkey didn't start, see ${report.output.path}/session_$index.log");
-      exit(1);
-    }
   }
 
   Future<bool> _isRunning() async => (await _adb(["shell", "pidof", _package], canFail: true)).trim().isNotEmpty;

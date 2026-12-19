@@ -70,6 +70,11 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           SEED: ${{ inputs.seed }}
+          # With software graphics, the emulator sometimes stops after a few minutes.
+          RESTART: >-
+            pkill -9 qemu-system; sleep 2;
+            "$ANDROID_HOME/emulator/emulator" -port 5554 -avd test -no-window -gpu swiftshader_indirect -noaudio
+            -no-boot-anim -camera-back none -no-snapshot
         with:
           api-level: 34
           target: google_apis
@@ -77,7 +82,7 @@ jobs:
           ram-size: 4096M
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: dart run fuzz/run.dart --no-build --minutes="$MINUTES" ${SEED:+--seed="$SEED"}
+          script: dart run fuzz/run.dart --no-build --minutes="$MINUTES" --restart="$RESTART" ${SEED:+--seed="$SEED"}
 
       - name: Upload report
         if: always()
