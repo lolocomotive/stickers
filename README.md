@@ -11,11 +11,15 @@ Or download from the latest [GitHub Release](https://github.com/lolocomotive/sti
 - Quick mode: sharing an image to the app automatically adds it to whatsapp
 - Editor
     - Crop your sticker to your heart's content
-    - Add texts with different sizes, fonts and colors
+    - Add texts with different sizes, fonts, colors and backgrounds
     - Draw with different colors and brush sizes, with undo/redo support
-    - Every element has its own layer unde the hood, so you can draw above and below texts
+    - Every element has its own layer under the hood, so you can draw above and below texts
+    - Open a sticker again later to change it
+- Animated stickers from videos and GIFs (even the ones from your keyboard), with trimming, cropping
+  and speed settings
 - Stickers with sounds: record one, or use a part of an audio or video file
 - Import/Export
+    - Add a whole bunch of pictures at once
     - Export to `.zip` to share or backup your packs
     - Import from various formats (own `.zip` format, `.wastickers`, `.stickify`, shouldn't be too
       hard to add more because most of them are just a ZIP file with pictures and a simple manifest)
@@ -53,45 +57,24 @@ or
 <details>
 <summary>Use the debug signing config</summary>
 
-In `android/app/build.gradle` around line 29
+In `android/app/build.gradle` replace
 
 ```
-buildTypes {
-  release {
-    signingConfig signingConfigs.release
-  }
-}
-```
-
-replace `signingConfigs.release` with `signingConfigs.debug` and remove
-
-```
-def keystoreProperties = new Properties()
-def keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
-    keystorePropertiesFile.withReader('UTF-8') { reader ->
-        keystoreProperties.load(reader)
-    }
+    signingConfig signingConfigs.release
 }
 ```
 
-and
+with
 
 ```
-signingConfigs {
-    create("release") {
-        keyAlias = keystoreProperties["keyAlias"]
-        keyPassword = keystoreProperties["keyPassword"]
-        storeFile = new File(keystoreProperties["storeFile"])
-        storePassword = keystoreProperties["storePassword"]
-    }
-}
+signingConfig signingConfigs.debug
 ```
 
 And it *should* work, only use for testing.
 </details>
 
-And the you just need to
+And then you just need to
 
 ```
 flutter build apk
@@ -108,18 +91,7 @@ String fontsKey = ""; // Or place your real API key here
 
 Any contributions (Pull requests, feature requests and bug reports) are very welcome!
 Be aware that I set my line width to 120 instead of 80, so be careful before reformatting entire
-files. If you're using vscode put the following in `.vscode/settings.json` .
-
-```json
-{
-  "dart.lineLength": 120,
-  "[dart]": {
-    "editor.rulers": [
-      120
-    ]
-  }
-}
-```
+files. If you're using vscode, the settings in the repo already take care of it.
 
 Also the code is not very well documented yet so sorry in advance to anyone trying to read it.
 
@@ -127,19 +99,16 @@ Also the code is not very well documented yet so sorry in advance to anyone tryi
 
 Some features I plan to work on in the future
 
-- [ ] Selecting multiple packs at once in the home screen
-- [ ] Add option to add a background to texts
 - [ ] Image layers on stickers
-- [ ] Start with an existing sticker
-- [ ] Create animated stickers from gifs
-- [ ] Crop and rotate videos
 
 ## iOS Support
 
-I don't own any Apple devices, therefore I can't build for iOS nor test the iOS app. It's a flutter
-app so it should more or less work.
+I don't own any Apple devices, therefore I can't build for iOS nor test an iOS app. It's a flutter
+app, but by now a good part of it is Android-only native code, so it won't work as is.
 If you want to add iOS support, you're welcome! Here's some things to look out for:
 
+- The Kotlin code in `android/app/src/main/kotlin` (videos, sounds) would need an iOS equivalent, and
+  the C++ code in `android/app/src/main/cpp` (WEBP and GIF) would have to be built for iOS
 - `image_editor` would have to be modified to support WEBP on iOS (I only added support for WEBP on
   Android)
 - `whatsapp_stickers_plus` package might not work (it didn't on Android).
