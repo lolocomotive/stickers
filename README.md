@@ -87,6 +87,22 @@ Create `lib/src/api_keys.dart` with the following content:
 String fontsKey = ""; // Or place your real API key here
 ```
 
+## Fuzzing
+
+GitHub runs two fuzzers for each push to `dev` and each pull request (see `.github/workflows/fuzz.yml`):
+
+- A monkey uses the app at random on an emulator, and gives it damaged images, videos, sounds and packs. It finds crashes,
+  freezes and errors that nothing handles. To run it yourself, start an emulator, where **all data of the app is
+  deleted**, then:
+  ```
+  dart run fuzz/run.dart --minutes=10
+  ```
+  The report is in `build/fuzz`. Warnings, like assertions that only exist in debug builds, are listed but only count
+  as failures with `--strict`. `--seed` repeats the choices of a previous run, which often leads to the same problem, but
+  not always, as it also depends on how fast the emulator is.
+- [libFuzzer](https://llvm.org/docs/LibFuzzer.html) tests the code in C++ that reads GIFs and stickers. See
+  `fuzz/native/CMakeLists.txt`.
+
 ## Contributing
 
 Any contributions (Pull requests, feature requests and bug reports) are very welcome!

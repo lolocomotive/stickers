@@ -1,0 +1,136 @@
+name: Fuzzing
+
+on:
+  push:
+    branches:
+      - dev
+  pull_request:
+    branches:
+      - dev
+  # Longer. GitHub only does this for the workflow on the default branch.
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'How long to run'
+        default: '60'
+      seed:
+        description: 'Repeats the choices of a previous run of the app'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MINUTES: ${{ inputs.minutes || (github.event_name == 'schedule' && '120') || '60' }}
+
+jobs:
+  # A monkey uses the app on an emulator, see fuzz/run.dart.
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Create API Keys Stub
+        run: echo 'String fontsKey = "";' > lib/src/api_keys.dart
+
+      # Before starting the emulator, which would slow it down.
+      - name: Build APK
+        run: flutter build apk --debug --target=fuzz/app/main.dart --target-platform=android-x64
+
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Fuzz
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SEED: ${{ inputs.seed }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: dart run fuzz/run.dart --no-build --minutes="$MINUTES" ${SEED:+--seed="$SEED"}
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-report
+          path: build/fuzz
+          if-no-files-found: ignore
+
+  # libFuzzer gives damaged files to the code in C++, see fuzz/native.
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [gif, webp]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          cmake -S fuzz/native -B build/fuzz_native -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          cmake --build build/fuzz_native --parallel --target fuzz_${{ matrix.format }}
+
+      # What was found by previous runs, to continue from there.
+      - name: Restore corpus
+        uses: actions/cache/restore@v4
+        with:
+          path: build/corpus
+          key: corpus-${{ matrix.format }}-${{ github.run_id }}
+          restore-keys: corpus-${{ matrix.format }}-
+
+      - name: Fuzz
+        run: |
+          mkdir -p build/corpus build/seeds build/crashes
+          cp fuzz/media/*.${{ matrix.format }} build/seeds
+          build/fuzz_native/fuzz_${{ matrix.format }} -fork="$(nproc)" -max_total_time="$((MINUTES * 60))" \
+            -timeout=60 -rss_limit_mb=4096 -max_len=100000 -artifact_prefix=build/crashes/ build/corpus build/seeds
+
+      - name: Save corpus
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: build/corpus
+          key: corpus-${{ matrix.format }}-${{ github.run_id }}
+
+      - name: Upload the files that crash it
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crashes-${{ matrix.format }}
+          path: build/crashes
+          if-no-files-found: ignore
