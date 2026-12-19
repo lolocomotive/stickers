@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Build
 import android.os.Process
+import androidx.activity.enableEdgeToEdge
 import androidx.annotation.NonNull
 import androidx.annotation.RequiresApi
 import de.loicezt.stickers.audio.SoundChannels
@@ -14,7 +15,7 @@ import de.loicezt.stickers.video.LibWebP
 import de.loicezt.stickers.video.OverlayAndEncode
 import de.loicezt.stickers.video.VideoThumbnails
 import de.loicezt.stickers.video.WebPConfig
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -32,7 +33,8 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 
-class MainActivity : FlutterActivity() {
+// Not a FlutterActivity, which enableEdgeToEdge doesn't support.
+class MainActivity : FlutterFragmentActivity() {
     private val METHOD_CHANNEL_NAME = "de.loicezt.stickers/methods"
     private val TRIM_CHANNEL_NAME = "de.loicezt.stickers/progress_trim"
     private val ECODE_CHANNEL_NAME = "de.loicezt.stickers/progress_encode"
@@ -57,6 +59,8 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         handleViewIntent(intent)
         super.onCreate(savedInstanceState)
+        // Flutter also does it, but in a way that isn't recognized by the Play Console, which shows a warning.
+        enableEdgeToEdge()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -352,7 +356,8 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         super.onDestroy()
         previewDispatcher.close()
-        cropAndScale.release()
+        // The engine is only configured once the activity starts.
+        if (::cropAndScale.isInitialized) cropAndScale.release()
         scope.cancel()
     }
 }
