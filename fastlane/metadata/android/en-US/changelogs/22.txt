@@ -1,0 +1,11 @@
+- Stickers can have a sound: record one, or use an audio or video file
+- Open stickers again later and change them
+- Make animated stickers from GIFs, even from your keyboard
+- Change the speed of videos
+- Add many pictures at once
+- Backgrounds for text
+- Select several stickers or packs to export or delete them
+- Open pack files from your file manager
+- Clear explanations when WhatsApp won't accept a pack
+- Smoother animations and faster export
+- New languages: Portuguese and Russian

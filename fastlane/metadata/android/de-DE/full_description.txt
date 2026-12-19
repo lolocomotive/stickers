@@ -1,0 +1,21 @@
+Einfache App, um Sticker für WhatsApp zu machen. Ohne Werbung.
+
+Neu: Sticker können jetzt einen Ton haben. Nimm ihn mit dem Handy auf oder such dir eine Audio- oder Videodatei aus und schneide die passende Stelle heraus, bis zu 10 Sekunden. Der Ton wird abgespielt, wenn jemand im Chat auf den Sticker tippt. Dafür braucht ihr beide eine aktuelle Version von WhatsApp.
+
+Was sonst noch geht:
+- Aus Videos und GIFs animierte Sticker machen, auf Wunsch mit dem Ton des Videos
+- Bilder zuschneiden, beschriften und bemalen
+- Sticker später wieder öffnen und ändern
+- Weitere Schriftarten herunterladen, falls die vorhandenen nicht reichen
+- Viele Bilder auf einmal importieren
+- Packs exportieren, als Backup oder für Freunde
+- Packs als .zip, .wastickers oder .stickify öffnen
+
+Wenn es schnell gehen soll, kannst du in den Einstellungen den Schnell-Modus einschalten. Dann musst du ein Bild nur noch mit der App teilen und es wird zum Sticker.
+
+Deine Sticker bleiben auf deinem Handy. Die App geht nur ins Internet, wenn du nach weiteren Schriftarten suchst.
+
+Der Quellcode ist auf GitHub. Dort kannst du auch Fehler melden und Ideen vorschlagen:
+https://github.com/lolocomotive/stickers
+
+Diese App ist nicht von WhatsApp und steht in keiner Verbindung dazu.

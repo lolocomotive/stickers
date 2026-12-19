@@ -1,0 +1,10 @@
+- Sticker mit Ton: selbst aufnehmen oder aus einer Audio- oder Videodatei
+- Sticker später wieder öffnen und ändern
+- Animierte Sticker aus GIFs, auch von der Tastatur
+- Geschwindigkeit von Videos ändern
+- Viele Bilder auf einmal hinzufügen
+- Hintergrund für Texte
+- Mehrere Sticker oder Packs auswählen, exportieren und löschen
+- Pack-Dateien direkt im Dateimanager öffnen
+- Die App erklärt, warum WhatsApp ein Pack ablehnt
+- Flüssigere Animationen, schnellerer Export

@@ -1,0 +1,21 @@
+Une application simple pour créer des stickers WhatsApp, sans pub.
+
+Nouveau : les stickers peuvent avoir un son. Enregistrez-le avec votre téléphone, ou choisissez un fichier audio ou vidéo et gardez le passage qui vous plaît, jusqu'à 10 secondes. Le son est joué quand on touche le sticker dans la discussion. Il faut une version récente de WhatsApp des deux côtés.
+
+Ce que vous pouvez faire :
+- Transformer des vidéos et des GIF en stickers animés, avec le son de la vidéo si vous voulez
+- Recadrer des images, écrire et dessiner dessus
+- Rouvrir un sticker plus tard pour le modifier
+- Télécharger d'autres polices si celles de l'application ne suffisent pas
+- Importer plein d'images d'un coup
+- Exporter vos packs pour les sauvegarder ou les envoyer à des amis
+- Ouvrir des packs .zip, .wastickers et .stickify
+
+Si vous êtes pressé, activez le mode rapide dans les paramètres. Il suffit alors de partager une image avec l'application pour en faire un sticker.
+
+Vos stickers restent sur votre téléphone. L'application ne se connecte à Internet que si vous cherchez d'autres polices.
+
+Le code source est sur GitHub. C'est aussi là que vous pouvez signaler un bug ou proposer une idée :
+https://github.com/lolocomotive/stickers
+
+Cette application n'est pas faite par WhatsApp et n'a aucun lien avec eux.

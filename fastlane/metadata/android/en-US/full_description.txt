@@ -1,0 +1,21 @@
+Simple sticker maker for WhatsApp without ads.
+
+New: stickers can have a sound. Record one with your phone, or pick an audio or video file and cut out the part you want, up to 10 seconds. The sound plays when someone taps the sticker in the chat. This needs a recent version of WhatsApp, on both ends.
+
+What you can do with it:
+- Turn videos and GIFs into animated stickers, and keep the sound of the video if you like
+- Crop pictures, write on them and draw on them
+- Open a sticker again later and change it
+- Download more fonts if the included ones aren't enough
+- Import a whole bunch of pictures at once
+- Export your packs as a backup or to send them to friends
+- Open .zip, .wastickers and .stickify packs
+
+If you're in a hurry, turn on quick mode in the settings. Then you only have to share a picture to the app and it becomes a sticker.
+
+Your stickers stay on your phone. The app only goes online if you look for more fonts.
+
+The source code is on GitHub. That's also the place for bugs and ideas:
+https://github.com/lolocomotive/stickers
+
+This app isn't made by or affiliated with WhatsApp.

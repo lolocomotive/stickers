@@ -1,0 +1,10 @@
+- Stickers avec du son : enregistrez-le ou prenez un fichier audio ou vidéo
+- Rouvrez vos stickers plus tard pour les modifier
+- Stickers animés à partir de GIF, même ceux du clavier
+- Vitesse des vidéos réglable
+- Ajout de plusieurs images d'un coup
+- Fond pour les textes
+- Sélection de plusieurs stickers ou packs à exporter ou supprimer
+- Ouverture des packs depuis les fichiers
+- Explications quand WhatsApp refuse un pack
+- Animations plus fluides, export plus rapide

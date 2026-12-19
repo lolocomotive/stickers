@@ -1,0 +1,21 @@
+Um app simples para fazer figurinhas para WhatsApp, sem anúncios.
+
+Novidade: as figurinhas podem ter som. Grave com o celular ou escolha um arquivo de áudio ou vídeo e corte o trecho que quiser, de até 10 segundos. O som toca quando alguém toca na figurinha na conversa. Para isso, os dois lados precisam de uma versão recente do WhatsApp.
+
+O que dá para fazer:
+- Transformar vídeos e GIFs em figurinhas animadas, com o som do vídeo se você quiser
+- Recortar imagens, escrever e desenhar nelas
+- Abrir uma figurinha de novo mais tarde e mudar o que quiser
+- Baixar mais fontes se as do app não bastarem
+- Importar várias imagens de uma vez
+- Exportar seus pacotes como backup ou para mandar para amigos
+- Abrir pacotes .zip, .wastickers e .stickify
+
+Se estiver com pressa, ative o modo rápido nas configurações. Aí é só compartilhar uma imagem com o app e ela vira figurinha.
+
+Suas figurinhas ficam no seu celular. O app só acessa a internet se você procurar mais fontes.
+
+O código-fonte está no GitHub. Lá você também pode relatar erros e sugerir ideias:
+https://github.com/lolocomotive/stickers
+
+Este app não é feito pelo WhatsApp nem tem ligação com ele.

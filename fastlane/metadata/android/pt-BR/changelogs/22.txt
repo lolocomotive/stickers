@@ -1,0 +1,11 @@
+- Figurinhas com som: grave ou use um arquivo de áudio ou vídeo
+- Abra uma figurinha de novo mais tarde e mude o que quiser
+- Figurinhas animadas a partir de GIFs, até do teclado
+- Mude a velocidade dos vídeos
+- Adicione várias imagens de uma vez
+- Fundo para textos
+- Selecione várias figurinhas ou pacotes para exportar ou excluir
+- Abra pacotes pelo gerenciador de arquivos
+- O app explica por que o WhatsApp recusa um pacote
+- Animações mais fluidas e exportação mais rápida
+- App em português
