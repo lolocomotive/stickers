@@ -1,5 +1,7 @@
 // What is written to the log of Android, where fuzz/run.dart reads it.
 
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
 /// Must be the same in fuzz/run.dart.
@@ -19,7 +21,10 @@ void catchErrors() {
   FlutterError.onError = (details) {
     final message = details.exceptionAsString();
     if (details.library == "image resource service" && _isDamagedImage(message)) return;
-    // Other images can be replaced while they are being loaded, which nobody notices.
+    // Deleted while it was being loaded. Images that are still shown handle it themselves.
+    if (details.library == "image resource service" && details.exception is PathNotFoundException) return;
+    // In NestedScrollView, when its content changes while it's being dragged. It does nothing in release builds.
+    if (message.contains("'activity!.isScrolling'")) return;
     final level = details.library == "image resource service" ? "WARNING" : _levelOf(details.exception, message);
     _report(level, details.exception, details.stack, details.toString());
   };
@@ -34,6 +39,7 @@ void reportError(Object error, StackTrace stack) => _report(_levelOf(error, "$er
 /// The fuzzer damages images on purpose, and the framework reports it for each one that isn't shown.
 bool _isDamagedImage(String message) =>
     message.contains("Invalid image data") ||
+    message.contains("Could not decompress image") ||
     message.contains("Codec failed") ||
     message.contains("is empty and cannot be loaded as an image");
 

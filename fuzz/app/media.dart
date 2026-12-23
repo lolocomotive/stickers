@@ -116,15 +116,22 @@ class Media {
   Future<void> keepExported(String path) async {
     if (!path.endsWith(".zip")) return;
     _exported.createSync(recursive: true);
-    // The last few are enough.
-    await File(path).copy("${_exported.path}/${_count++ % 5}.zip");
+    if (File(path).lengthSync() == 0) throw StateError("The app exported an empty file");
+    // The last few are enough. Moved into place once complete, as the app can be stopped at any time.
+    final copy = await File(path).copy("${_exported.path}/unfinished");
+    await copy.rename("${_exported.path}/${_count++ % 5}.zip");
   }
 
   /// Creates a file with a pack, whose metadata may be invalid.
   Future<String> _createPack() async {
     final dir = Directory("${_source.path}/pack_${_count++}")..createSync(recursive: true);
     try {
-      final exported = _exported.existsSync() ? _exported.listSync().whereType<File>().toList() : const <File>[];
+      // Files written just before the emulator stopped can be empty.
+      final exported = [
+        if (_exported.existsSync())
+          for (final file in _exported.listSync().whereType<File>())
+            if (file.path.endsWith(".zip") && file.lengthSync() > 0) file,
+      ];
       var extension = "zip";
       if (exported.isNotEmpty && _random.nextBool()) {
         exported.sort((a, b) => a.path.compareTo(b.path));

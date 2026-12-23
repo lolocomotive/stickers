@@ -72,6 +72,8 @@ class Monkey {
     // Without targets, something in the way is broken.
     if (kind < 5 || targets.isEmpty) {
       log("back");
+      // Not between opening a page and its first frame, which Flutter doesn't expect.
+      await _binding.endOfFrame.timeout(const Duration(seconds: 1), onTimeout: () {});
       // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
       await _binding.handlePopRoute();
     } else if (kind < 8) {
