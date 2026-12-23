@@ -58,7 +58,8 @@ class StickerPacksPageState extends State<StickerPacksPage> {
       final wasEmpty = _selectedPacks.isEmpty;
       _selectedPacks
         ..clear()
-        ..addAll(indices.map((i) => packs[i]));
+        // Some packs may have been deleted since the list was built.
+        ..addAll(indices.where((i) => i < packs.length).map((i) => packs[i]));
       if (wasEmpty && _selectedPacks.isNotEmpty) {
         revealAppBar(_nestedKey);
       }
@@ -191,9 +192,10 @@ class StickerPacksPageState extends State<StickerPacksPage> {
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     onPressed: () {
                       showDialog(context: context, builder: (_) => CreatePackDialog(packs)).then(
-                        (_) => setState(() {
+                        (_) {
                           savePacks(packs);
-                        }),
+                          update();
+                        },
                       );
                     },
                     icon: Icon(

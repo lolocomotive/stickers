@@ -6,16 +6,20 @@ import 'common.dart';
 
 class CropAndScaleService {
   static const _methodChannel = MethodChannel('de.loicezt.stickers/methods');
-  static const _eventChannel = EventChannel('de.loicezt.stickers/progress_trim');
+
+  // Shared, as a stream that is no longer listened to also stops the others of the same channel.
+  static final _events = const EventChannel('de.loicezt.stickers/progress_trim').receiveBroadcastStream();
 
   // A stream controller to expose a single, unified progress stream
   final _progressController = StreamController<Progress>.broadcast();
 
   Stream<Progress> get progressStream => _progressController.stream;
 
+  late final StreamSubscription<dynamic> _subscription;
+
   CropAndScaleService() {
     // Listen to the native event channel as soon as the service is created
-    _eventChannel.receiveBroadcastStream().listen(_onProgress, onError: _onError);
+    _subscription = _events.listen(_onProgress, onError: _onError);
   }
 
   void _onProgress(dynamic data) {
@@ -82,6 +86,7 @@ class CropAndScaleService {
   }
 
   void dispose() {
+    _subscription.cancel();
     _progressController.close();
   }
 }

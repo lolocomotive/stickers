@@ -17,6 +17,9 @@ import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pages/fonts_manager_page.dart';
 import 'package:stickers/src/pages/sticker_packs_page.dart';
 import 'package:stickers/src/settings/settings.dart';
+import 'package:stickers/src/util.dart';
+import 'package:stickers/src/video/common.dart';
+import 'package:stickers/src/video/crop_scale.dart';
 import 'package:stickers/src/widgets/sticker_pack_preview_card.dart';
 
 /// Errors found by fuzzing, see fuzz/run.dart.
@@ -125,6 +128,74 @@ void main() {
     expect(packs, isEmpty);
     expect(find.text("First"), findsNothing);
     await settle(tester);
+  });
+
+  testWidgets("packs deleted since the list was built can't be selected", (tester) async {
+    packs = [pack("First", 0), pack("Second", 0)];
+    await tester.pumpWidget(app(const StickerPacksPage()));
+    packs.removeLast();
+    await tester.longPress(find.text("Second"));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("only a page that is still open closes the one below", (tester) async {
+    late BuildContext context;
+    final navigator = GlobalKey<NavigatorState>();
+    Widget page(String name) => Builder(
+      builder: (c) {
+        if (name == "Editor") context = c;
+        return Text(name);
+      },
+    );
+    await tester.pumpWidget(MaterialApp(navigatorKey: navigator, home: page("Home")));
+    void open(String name) => navigator.currentState!.push(MaterialPageRoute<void>(builder: (_) => page(name)));
+
+    open("Crop");
+    open("Editor");
+    await tester.pumpAndSettle();
+    open("Above");
+    await tester.pumpAndSettle();
+    expect(closeRoute(context), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text("Crop"), findsOneWidget);
+
+    open("Editor");
+    await tester.pumpAndSettle();
+    // Like when something is shared with the app.
+    navigator.currentState!.pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => page("New home")), (_) => false);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(context.mounted, isTrue);
+    expect(closeRoute(context), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text("New home"), findsOneWidget);
+  });
+
+  testWidgets("leaving a page while a video is cropped stops its progress, but not the one of the next page", (
+    tester,
+  ) async {
+    const channel = "de.loicezt.stickers/progress_trim";
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(const MethodChannel(channel), (_) async => null);
+    Future<void> send() => messenger.handlePlatformMessage(
+      channel,
+      const StandardMethodCodec().encodeSuccessEnvelope({"status": "RUNNING", "progress": .5}),
+      (_) {},
+    );
+    final first = CropAndScaleService(), second = CropAndScaleService();
+    final received = <Progress>[];
+    second.progressStream.listen(received.add);
+    first.dispose();
+    await send();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(received, hasLength(1));
+    // An event can already be on its way.
+    final sending = send();
+    second.dispose();
+    await sending;
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 
   group("media shared with the app", () {

@@ -68,7 +68,9 @@ class StickerPackPageState extends State<StickerPackPage> {
     showDialog(
       context: context,
       builder: ((context) => StickerDialog(widget.pack, index)),
-    ).then((_) => setState(() {}));
+    ).then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   void _onStickerLongPress(BuildContext itemContext, int index) {
@@ -81,7 +83,8 @@ class StickerPackPageState extends State<StickerPackPage> {
       final wasEmpty = _selectedIndices.isEmpty;
       _selectedIndices
         ..clear()
-        ..addAll(selection);
+        // Some stickers may have been deleted since the list was built.
+        ..addAll(selection.where((i) => i < widget.pack.stickers.length));
       if (wasEmpty && _selectedIndices.isNotEmpty) {
         revealAppBar(_nestedKey);
       }
@@ -230,7 +233,9 @@ class StickerPackPageState extends State<StickerPackPage> {
                             showDialog(
                               context: context,
                               builder: (context) => EditPackDialog(widget.pack),
-                            ).then((value) => setState(() {}));
+                            ).then((_) {
+                              if (mounted) setState(() {});
+                            });
                           },
                           icon: const Icon(Icons.edit),
                         ),

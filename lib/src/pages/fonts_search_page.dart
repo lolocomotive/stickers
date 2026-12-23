@@ -5,6 +5,7 @@ import 'package:stickers/src/fonts_api/fonts_registry.dart';
 import 'package:stickers/src/fonts_api/google_fonts.dart';
 import 'package:stickers/src/pages/default_page.dart';
 import 'package:stickers/src/pages/fonts_search_delegate.dart';
+import 'package:stickers/src/util.dart';
 
 class FontsSearchPage extends StatefulWidget {
   const FontsSearchPage({super.key});
@@ -204,8 +205,8 @@ class _DownloadFontDialogState extends State<DownloadFontDialog> {
                     });
                     await downloadAndRegisterFont(widget.widget.font);
                     if (!context.mounted) return;
-                    Navigator.of(context).pop();
-                    Navigator.of(context).pop();
+                    final navigator = Navigator.of(context);
+                    if (closeRoute(context)) navigator.pop();
                   },
             child: _loading
                 ? Text(AppLocalizations.of(context)!.downloading)

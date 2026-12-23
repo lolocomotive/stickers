@@ -45,9 +45,10 @@ class _SelectPackPageState extends State<SelectPackPage> {
       fab: FloatingActionButton(
         onPressed: () {
           showDialog(context: context, builder: (_) => CreatePackDialog(packs, animated: _isVideo || _isGif)).then(
-            (_) => setState(() {
+            (_) {
               savePacks(packs);
-            }),
+              if (mounted) setState(() {});
+            },
           );
         },
         child: const Icon(Icons.add),
@@ -101,22 +102,23 @@ class _SelectPackPageState extends State<SelectPackPage> {
                   onTap: disabled
                       ? null
                       : () {
+                          final pack = packs[index];
                           Navigator.pushNamed(
                             context,
-                            packs[index].animated ? VideoCropPage.routeName : CropPage.routeName,
+                            pack.animated ? VideoCropPage.routeName : CropPage.routeName,
                             arguments: EditArguments(
-                              pack: packs[index],
-                              index: packs[index].stickers.length,
+                              pack: pack,
+                              index: pack.stickers.length,
                               mediaPath: _attachment.path,
                             ),
                           ).then(
-                            (value) => setState(
-                              () {
-                                Navigator.of(context).pop();
-                                Navigator.of(context).pushNamed("/");
-                                Navigator.of(context).pushNamed("/pack", arguments: packs[index]);
-                              },
-                            ),
+                            (_) {
+                              if (!context.mounted) return;
+                              final navigator = Navigator.of(context);
+                              if (!closeRoute(context)) return;
+                              navigator.pushNamed("/");
+                              navigator.pushNamed("/pack", arguments: pack);
+                            },
                           );
                         },
                 ),

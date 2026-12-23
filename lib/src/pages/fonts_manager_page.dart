@@ -37,7 +37,7 @@ class _FontsManagerPageState extends State<FontsManagerPage> {
               if (answer != true) return;
 
               Navigator.of(context).push(MaterialPageRoute(builder: (context) => FontsSearchPage())).then((_) {
-                setState(() {});
+                if (mounted) setState(() {});
               });
             },
             leading: Padding(

@@ -731,9 +731,7 @@ class _EditPageState extends State<EditPage> {
         } else {
           await widget.pack.onEdit();
         }
-        if (!context.mounted) return;
-        Navigator.of(context).pop();
-        Navigator.of(context).pop();
+        _leave();
         return;
       }
       // Make sure the canvas shows the current state before capturing it.
@@ -756,8 +754,7 @@ class _EditPageState extends State<EditPage> {
         layers: _normalizedLayers,
       );
       if (widget.returnResult) {
-        if (!context.mounted) return;
-        Navigator.of(context).pop(data);
+        _leave(data);
         return;
       }
       if (widget.index == trayIndex) {
@@ -772,9 +769,7 @@ class _EditPageState extends State<EditPage> {
           emojis: emojis,
         );
       }
-      if (!context.mounted) return;
-      Navigator.of(context).pop();
-      Navigator.of(context).pop();
+      _leave();
     } on Exception catch (e) {
       if (mounted) {
         showDialog(
@@ -795,6 +790,13 @@ class _EditPageState extends State<EditPage> {
       }
     }
     return;
+  }
+
+  /// Goes back with [result], or also leaves the page or dialog that opened the editor without one.
+  void _leave([Uint8List? result]) {
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    if (closeRoute(context, result) && result == null) navigator.pop();
   }
 
   /// The layers in the coordinates they are saved in.

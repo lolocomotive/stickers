@@ -157,9 +157,7 @@ class StickersAppState extends State<StickersApp> {
                       sound: args.sound,
                     );
                   case StickerPackPage.routeName:
-                    return StickerPackPage(routeSettings.arguments as StickerPack, () {
-                      setState(() {});
-                    });
+                    return StickerPackPage(routeSettings.arguments as StickerPack, () => homeState?.update());
                   case StickerPacksPage.routeName:
                   default:
                     return const StickerPacksPage();

@@ -113,6 +113,19 @@ Future<void> sendToWhatsapp(StickerPack pack) async {
   );
 }
 
+/// Closes the page or dialog that contains [context], and what is above it.
+///
+/// Returns false if it's already being closed, after which nothing else must be closed either. This happens when
+/// something is shared with the app, which goes back to the home page.
+bool closeRoute(BuildContext context, [Object? result]) {
+  final route = ModalRoute.of(context);
+  if (route == null || !route.isActive) return false;
+  Navigator.of(context)
+    ..popUntil((other) => other == route)
+    ..pop(result);
+  return true;
+}
+
 /// Runs [export] and reports the outcome with a snackbar, or an error dialog if it throws.
 Future<void> exportWithFeedback(BuildContext context, Future<bool> Function() export) async {
   try {

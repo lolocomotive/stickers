@@ -100,9 +100,12 @@ class TextLayerState extends State<TextLayer> with TickerProviderStateMixin {
         ),
       ),
     ).then(
-      (value) => setState(() {
-        widget.text.text = _controller.text;
-      }),
+      (value) {
+        if (!mounted) return;
+        setState(() {
+          widget.text.text = _controller.text;
+        });
+      },
     );
   }
 

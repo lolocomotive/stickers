@@ -117,7 +117,9 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
                               context: context,
                               builder: (context) => EditPackDialog(widget.pack),
                             ).then(
-                              (_) => setState(() {}),
+                              (_) {
+                                if (mounted) setState(() {});
+                              },
                             );
                           },
                         ),

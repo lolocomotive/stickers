@@ -188,7 +188,7 @@ class _EditPackDialogState extends State<EditPackDialog> {
         pack: widget.pack,
       ),
     ).then((_) {
-      setState(() {});
+      if (mounted) setState(() {});
     });
   }
 }
