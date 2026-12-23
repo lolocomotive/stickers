@@ -97,8 +97,9 @@ class _GoogleFontPreviewState extends State<GoogleFontPreview> {
         _delayOver = true;
       });
     });
-    if (!FontsRegistry.contains(widget.font.family)) {
-      _future = downloadAndRegisterFontPreview(widget.font).then((_) {
+    // Installed fonts are shown using the font itself.
+    if (FontsRegistry.get(widget.font.family)?.isInstalled != true) {
+      _future = loadFontPreview(widget.font).then((_) {
         // We have to return something here or the FutureBuilder doesn't work as it should
         if (!mounted) return 1;
         setState(() {});
@@ -112,7 +113,7 @@ class _GoogleFontPreviewState extends State<GoogleFontPreview> {
 
   @override
   Widget build(BuildContext context) {
-    bool inRegistry = FontsRegistry.get(widget.font.family)?.fontFile != null;
+    bool inRegistry = FontsRegistry.get(widget.font.family)?.isInstalled ?? false;
     return Opacity(
       opacity: inRegistry ? .7 : 1,
       child: Card(

@@ -19,10 +19,11 @@ void main() async {
   Stopwatch sw = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  PackageInfo.fromPlatform().then((result) => info = result);
-  await createDirs();
 
-  List<Future> tasks = [];
+  // Doesn't need the directories.
+  List<Future> tasks = [Settings.load().then((value) => settings = value)];
+
+  await createDirs();
 
   LicenseRegistry.addLicense(() async* {
     final license = await rootBundle.loadString('assets/fonts/OFL.txt');
@@ -34,7 +35,8 @@ void main() async {
 
   tasks.add(StickerPreviews.load());
 
-  tasks.add(Settings.load().then((value) => settings = value));
+  // Nothing writes to the caches before the app is started.
+  tasks.add(clearSessionCaches());
 
   tasks.add(getPacks().then((value) async {
     packs = value;
@@ -42,11 +44,17 @@ void main() async {
     await scheduleCleanUp();
   }));
 
-  // It's okay to not wait for this to be finished before we start the app
-  // We assume the user will not create text in stickers in the first 500ms when the app is started
-  FontsRegistry.init();
+  tasks.add(FontsRegistry.init());
 
   await Future.wait(tasks);
+
+  // Everything the first frame doesn't need, as it would delay it.
+  WidgetsBinding.instance.waitUntilFirstFrameRasterized.then((_) {
+    PackageInfo.fromPlatform().then((result) => info = result);
+    // It's okay that the fonts aren't loaded right away, as text is laid out again when they are.
+    FontsRegistry.loadInstalled();
+    clearStaleTemporaryFiles();
+  });
 
   debugPrint("Startup: ${sw.elapsedMilliseconds}ms");
 
@@ -59,9 +67,6 @@ void main() async {
 ///
 /// ```
 /// app_flutter
-/// ├── bundled_fonts
-/// │   ├── DM Serif Text.ttf
-/// │   ...
 /// ├── cache                               // Used for temporary stuff. Not using flutter-provided temp dir because
 /// │                                       // Android may delete it while the app is running, which breaks the app
 /// │   ├── exported_packs                  // Packs and stickers being shared, emptied after sharing and on startup
@@ -95,7 +100,6 @@ Future<void> createDirs() async {
   exportCacheDir = "${value.path}/cache/exported_packs";
   mediaCacheDir = "${value.path}/cache/media";
   previewsDir = "${value.path}/cache/previews";
-  bundledFontsDir = "${value.path}/bundled_fonts";
   googleFontsDir = "${value.path}/google_fonts";
   customFontsDir = "${value.path}/custom_fonts";
 
@@ -105,10 +109,7 @@ Future<void> createDirs() async {
     Directory(exportCacheDir).create(recursive: true),
     Directory(mediaCacheDir).create(recursive: true),
     Directory(previewsDir).create(recursive: true),
-    Directory(bundledFontsDir).create(recursive: true),
     Directory(googleFontsDir).create(recursive: true),
     Directory(customFontsDir).create(recursive: true),
   ]);
-  await clearSessionCaches();
-  clearStaleTemporaryFiles();
 }

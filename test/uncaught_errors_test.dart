@@ -38,8 +38,7 @@ void main() {
     previewsDir = "$cacheDir/previews";
     mediaCacheDir = "$cacheDir/media";
     tempDir = "$path/temp";
-    bundledFontsDir = "$path/fonts";
-    for (final dir in [packsDir, previewsDir, mediaCacheDir, tempDir, bundledFontsDir]) {
+    for (final dir in [packsDir, previewsDir, mediaCacheDir, tempDir]) {
       Directory(dir).createSync(recursive: true);
     }
     packs = [];

@@ -70,14 +70,16 @@ Future<void> downloadAndRegisterFont(WebFont font) async {
   await registerFont(entry);
 }
 
+/// Registers the preview of [font] to the engine, after downloading it if needed.
+Future<void> loadFontPreview(WebFont font) async {
+  if (!await FontsRegistry.loadPreview(font.family)) await downloadAndRegisterFontPreview(font);
+}
+
 Future<void> downloadAndRegisterFontPreview(WebFont font) async {
   print("Downloading font ${font.family}");
-  if (FontsRegistry.contains(font.family)) {
-    if (FontsRegistry.get(font.family)?.previewFile != null) {
-      return;
-    }
+  if (!FontsRegistry.contains(font.family)) {
+    FontsRegistry.put(font.family, FontsRegistryEntry(font.family, FontType.googleFont));
   }
-  FontsRegistry.put(font.family, FontsRegistryEntry(font.family, FontType.googleFont));
 
   // Downloading font files for all of these fonts would use up almost 1GB of data, which is why we only download
   // a preview version of the font, capable of displaying only the font name, cutting the total download down to ~35MB
@@ -104,5 +106,5 @@ Future<void> downloadAndRegisterFontPreview(WebFont font) async {
   final loader = FontLoader("${font.family}-PREVIEW");
   loader.addFont(Future.value(ByteData.view(result.bodyBytes.buffer)));
   await loader.load();
-  FontsRegistry.get(font.family)!.isLoaded = true;
+  FontsRegistry.get(font.family)!.isPreviewLoaded = true;
 }

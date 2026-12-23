@@ -39,7 +39,7 @@ void main() {
 
     final fonts = Directory.systemTemp.createTempSync("small_screens_test_fonts");
     addTearDown(() => fonts.deleteSync(recursive: true));
-    dataDir = bundledFontsDir = fonts.path.replaceAll("\\", "/");
+    dataDir = fonts.path.replaceAll("\\", "/");
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel("com.fluttercandies/image_editor"),
       (call) async => File(call.arguments["path"] as String).uri.pathSegments.last.replaceAll(".ttf", ""),

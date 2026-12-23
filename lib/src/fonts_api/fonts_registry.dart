@@ -12,24 +12,6 @@ enum FontType { bundled, custom, googleFont }
 /// Name of the file holding [family], without characters that aren't safe in file names.
 String fontFileName(String family) => "${family.replaceAll(RegExp(r"[^ \-_a-zA-Z0-9]"), "_")}.ttf";
 
-/// Register a single bundled font to the image editor plugin
-/// Returns the font file path.
-Future<String?> _registerBundledFont(String family, Directory fontsDir) async {
-  if (family == "sans-serif" || family == "monospace") return null;
-  File fontFile = File("${fontsDir.path}/$family.ttf");
-  if (!await fontFile.exists()) {
-    debugPrint("Copying file to ${fontFile.path}");
-    await fontFile.create();
-    await fontFile.writeAsBytes((await rootBundle.load("assets/fonts/$family.ttf")).buffer.asInt8List());
-  }
-  final registeredName = await FontManager.registerFont(fontFile, family);
-  if (registeredName != family) {
-    throw Exception("Registered Name and font name do not match!\n$registeredName != $family!");
-  }
-  debugPrint("Registered font $family");
-  return fontFile.path;
-}
-
 /// Register a single font to the image editor plugin
 /// Returns the font file path.
 Future<String?> registerFont(FontsRegistryEntry entry) async {
@@ -68,29 +50,9 @@ Future<void> installFont(
   final entry = existing ?? FontsRegistryEntry(family, type, display: display);
   entry
     ..fontFile = dest.path
-    ..sizeMultiplier = sizeMultiplier
-    ..isLoaded = true;
+    ..sizeMultiplier = sizeMultiplier;
   FontsRegistry.put(family, entry);
   await registerFont(entry);
-}
-
-/// This registers the bundled fonts to the Image editor plugin - not the flutter engine.
-Future<void> loadFonts(List<FontsRegistryEntry> fonts) async {
-  debugPrint("Registering fonts...");
-  Stopwatch sw = Stopwatch()..start();
-  Directory fontsDir = Directory(bundledFontsDir);
-  final futures = <Future>[];
-  for (final font in fonts) {
-    futures.add((() async {
-      if (font.type == FontType.bundled) {
-        font.fontFile = await _registerBundledFont(font.family, fontsDir);
-      } else {
-        await registerFont(font);
-      }
-    }).call());
-  }
-  await Future.wait(futures);
-  debugPrint("${fonts.length} fonts registered in ${sw.elapsedMilliseconds}ms");
 }
 
 final List<FontsRegistryEntry> _bundledFonts = [
@@ -111,14 +73,19 @@ final List<FontsRegistryEntry> _bundledFonts = [
 class FontsRegistryEntry {
   String family;
   String? display;
-  bool isLoaded;
+
+  /// Whether the font at [previewFile] is registered to the engine.
+  bool isPreviewLoaded = false;
   String? previewFile;
   String? fontFile;
   FontType type;
   double sizeMultiplier;
 
   FontsRegistryEntry(this.family, this.type,
-      {this.isLoaded = false, this.previewFile, this.fontFile, this.sizeMultiplier = 1, this.display});
+      {this.previewFile, this.fontFile, this.sizeMultiplier = 1, this.display});
+
+  /// Whether the user can choose the font for text, unlike those of which only the preview was downloaded.
+  bool get isInstalled => type == FontType.bundled || fontFile != null;
 
   /// Paths are stored relative to [dataDir].
   Map<String, dynamic> toJson() {
@@ -171,85 +138,91 @@ class FontsRegistry {
 
   static bool _init = false;
 
+  /// Reads the registry. Must be done before it is used.
+  ///
+  /// The app isn't shown until this is done, so loading the fonts is left to [loadInstalled] and [loadPreview].
   static Future<void> init() async {
     if (_init) {
       throw Exception("Already initialized or initializing");
     }
     _init = true;
 
+    _config = File("$dataDir/fonts.json");
     try {
-      _config = File("$dataDir/fonts.json");
-      try {
-        if (await _config.exists()) {
-          Stopwatch sw = Stopwatch()..start();
-          final List<FontsRegistryEntry> data = jsonDecode(await _config.readAsString())
-              .map<FontsRegistryEntry>((e) => FontsRegistryEntry.fromJson(e))
-              .toList();
-          debugPrint("[FontsRegistry] read t=${sw.elapsedMilliseconds}ms");
-          final registerTasks = <Future>[];
-          for (final f in data) {
-            _entries[f.family] = f;
-            if (f.fontFile != null || f.type == FontType.bundled) {
-              _orderedEntries.add(f);
-            }
-            if (f.type != FontType.bundled) {
-              if (f.previewFile != null) {
-                // The cache has been deleted in between
-                if (!File(f.previewFile!).existsSync()) {
-                  f.previewFile = null;
-                  if (f.fontFile == null) {
-                    _entries.remove(f.family);
-                  }
-                } else {
-                  registerTasks.add(_registerFontToEngine(f, true));
-                }
-              }
-              if (f.fontFile != null) {
-                registerTasks.add(_registerFontToEngine(f, false));
-              }
-            }
-            f.isLoaded = true;
-          }
-
-          registerTasks.add(loadFonts(_orderedEntries));
-          registerTasks.add(_deleteUnusedPreviews());
-          await Future.wait(registerTasks);
-          debugPrint("[FontsRegistry] loaded ${_entries.length} fonts in ${sw.elapsedMilliseconds}ms");
-          return;
+      if (await _config.exists()) {
+        final List<FontsRegistryEntry> data = jsonDecode(await _config.readAsString())
+            .map<FontsRegistryEntry>((e) => FontsRegistryEntry.fromJson(e))
+            .toList();
+        for (final f in data) {
+          _entries[f.family] = f;
+          if (f.isInstalled) _orderedEntries.add(f);
         }
-      } on Exception catch (e, st) {
-        debugPrint("Couldn't read FontsRegistry config");
-        debugPrint(e.toString());
-        debugPrintStack(stackTrace: st);
+        return;
       }
-
-      // Fall back to loading only bundled fonts if config couldn't be read.
-      for (final f in _bundledFonts) {
-        _entries[f.family] = f;
-        _orderedEntries.add(f);
-        f.isLoaded = true;
-      }
-      await loadFonts(_orderedEntries);
-      enqueueSave();
-    } on Exception catch (_) {
-      _init = false;
-      rethrow;
+    } catch (e, st) {
+      debugPrint("Couldn't read FontsRegistry config");
+      debugPrint(e.toString());
+      debugPrintStack(stackTrace: st);
     }
+
+    // Fall back to only the bundled fonts if config couldn't be read.
+    for (final f in _bundledFonts) {
+      _entries[f.family] = f;
+      _orderedEntries.add(f);
+    }
+    enqueueSave();
+  }
+
+  /// Registers the fonts installed by the user to the engine, which already knows the bundled ones.
+  ///
+  /// Text using them is laid out again once they are loaded.
+  static Future<void> loadInstalled() async {
+    Stopwatch sw = Stopwatch()..start();
+    // One after the other, to not block the app. The list can change meanwhile.
+    for (final f in _orderedEntries.where((f) => f.type != FontType.bundled).toList()) {
+      try {
+        await _registerFontToEngine(f.family, f.fontFile!);
+      } catch (e) {
+        debugPrint("Couldn't load font ${f.family}: $e");
+      }
+    }
+    debugPrint("[FontsRegistry] loaded installed fonts in ${sw.elapsedMilliseconds}ms");
+    await _deleteUnusedPreviews();
+  }
+
+  /// Registers the preview of [family] to the engine, as "[family]-PREVIEW".
+  ///
+  /// Returns false if it has to be downloaded.
+  static Future<bool> loadPreview(String family) async {
+    final entry = _entries[family];
+    if (entry?.previewFile == null) return false;
+    if (entry!.isPreviewLoaded) return true;
+    try {
+      await _registerFontToEngine("$family-PREVIEW", entry.previewFile!);
+    } on FileSystemException {
+      // The cache has been deleted in between
+      entry.previewFile = null;
+      return false;
+    }
+    entry.isPreviewLoaded = true;
+    return true;
   }
 
   /// Deletes the previews in the cache that no entry uses.
   static Future<void> _deleteUnusedPreviews() async {
-    final used = _entries.values.map((f) => f.previewFile).toSet();
+    final used = {
+      for (final f in _entries.values)
+        if (f.previewFile != null) baseName(f.previewFile!),
+    };
     await clearDirectory(
       Directory(fontsCacheDir),
-      where: (entry) => entry.path.endsWith(".ttf") && !used.contains(entry.path),
+      where: (entry) => entry.path.endsWith(".ttf") && !used.contains(baseName(entry.path)),
     );
   }
 
-  static Future<void> _registerFontToEngine(FontsRegistryEntry f, bool preview) async {
-    final loader = FontLoader("${f.family}${preview ? '-PREVIEW' : ''}");
-    loader.addFont(
-        Future.value(ByteData.view((await File(preview ? f.previewFile! : f.fontFile!).readAsBytes()).buffer)));
+  static Future<void> _registerFontToEngine(String family, String path) async {
+    final loader = FontLoader(family);
+    loader.addFont(Future.value(ByteData.sublistView(await File(path).readAsBytes())));
     await loader.load();
   }
 
@@ -302,9 +275,7 @@ class FontsRegistry {
     List data = [];
 
     data.addAll(_orderedEntries.map((e) => e.toJson()));
-// The logic here is that all entries that have a font file (not only preview) should already be in the list,
-// so this should be sufficient to deduplicate the data. (except for sans-serif)
-    data.addAll(_entries.values.where((f) => f.fontFile == null && f.family != "sans-serif").map((e) => e.toJson()));
+    data.addAll(_entries.values.where((f) => !f.isInstalled).map((e) => e.toJson()));
 
     await writeAtomically(_config, jsonEncode(data));
     debugPrint("Saved Fonts registry to ${_config.path} in ${sw.elapsedMilliseconds}ms");
