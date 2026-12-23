@@ -1,0 +1,6 @@
+- Démarrage plus rapide, surtout avec beaucoup de polices installées
+- Les fenêtres, menus et longs textes tiennent sur les petits écrans et en mode paysage
+- Les gros GIF du clavier ne font plus planter l'application
+- Correction de plantages avec certains GIF et vidéos
+- Message d'erreur quand une image partagée est endommagée
+- Beaucoup d'autres petites corrections

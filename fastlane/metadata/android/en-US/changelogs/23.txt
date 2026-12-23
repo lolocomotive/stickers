@@ -1,0 +1,6 @@
+- Faster start, especially with many fonts installed
+- Dialogs, menus and long texts fit on small screens and in landscape mode
+- Large GIFs from the keyboard no longer crash the app
+- Fixed crashes with some GIFs and videos
+- Damaged pictures shared with the app show an error message
+- Many other small fixes

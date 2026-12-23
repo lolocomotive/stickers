@@ -1,0 +1,6 @@
+- Abertura mais rápida, principalmente com muitas fontes instaladas
+- Janelas, menus e textos longos cabem em telas pequenas e no modo paisagem
+- GIFs grandes do teclado não fecham mais o app
+- Corrigidas falhas com alguns GIFs e vídeos
+- Mensagem de erro quando uma imagem compartilhada está danificada
+- Muitas outras pequenas correções

@@ -1,0 +1,6 @@
+- Schnellerer Start, vor allem mit vielen installierten Schriftarten
+- Dialoge, Menüs und lange Texte passen auf kleine Bildschirme und ins Querformat
+- Große GIFs von der Tastatur bringen die App nicht mehr zum Absturz
+- Abstürze bei manchen GIFs und Videos behoben
+- Fehlermeldung bei beschädigten Bildern, die mit der App geteilt werden
+- Viele weitere kleine Korrekturen
