@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:stickers/src/dialogs/keyboard_gif_sheet.dart';
 
 import 'fakes.dart';
 import 'log.dart';
@@ -120,6 +121,9 @@ class Monkey {
     if (element is StatefulElement && element.state is EditableTextState) {
       return _type(element.state as EditableTextState, target);
     }
+    if (element.findAncestorWidgetOfExactType<KeyboardGifSheet>() != null && _random.nextBool()) {
+      return _insertGif(target);
+    }
     final actions = [
       if (target.canTap) ...["tap", "tap", "tap", "tap", "tap twice"],
       if (target.canHold) "hold",
@@ -151,14 +155,6 @@ class Monkey {
     await _tap(target.position);
     await _wait(300);
     if (!field.mounted) return;
-    final onInserted = field.widget.contentInsertionConfiguration?.onContentInserted;
-    if (onInserted != null) {
-      final path = await _media.pick(MediaKind.gif);
-      final bytes = await File(path).readAsBytes();
-      log("insert a GIF into ${target.label}");
-      onInserted(KeyboardInsertedContent(mimeType: "image/gif", uri: "content://fuzz/gif", data: bytes));
-      return;
-    }
     final text = _choose([...nastyTexts, "Fuzz", "${_random.nextInt(1000)}", "#FF${_random.nextInt(999999)}"]);
     log("type into ${target.label}");
     field.userUpdateTextEditingValue(
@@ -172,6 +168,19 @@ class Monkey {
       await _wait(50);
       if (field.mounted) field.performAction(TextInputAction.done);
     }
+  }
+
+  /// Like KeyboardGifInput.kt when the user chooses a GIF with the keyboard.
+  Future<void> _insertGif(_Target target) async {
+    final path = await _media.pick(MediaKind.gif);
+    final gif = await File(path).rename("$path.gif");
+    log("insert a GIF into ${target.label}");
+    const codec = StandardMethodCodec();
+    ServicesBinding.instance.channelBuffers.push(
+      "de.loicezt.stickers/keyboard_gif",
+      codec.encodeMethodCall(MethodCall("received", gif.path)),
+      (_) {},
+    );
   }
 
   // Gestures

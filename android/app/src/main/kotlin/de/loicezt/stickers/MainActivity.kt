@@ -101,6 +101,7 @@ class MainActivity : FlutterFragmentActivity() {
         cropAndScale = CropAndScale()
         overlayAndEncode = OverlayAndEncode()
         sound = SoundChannels(this, flutterEngine.dartExecutor.binaryMessenger, scope)
+        KeyboardGifInput(this, flutterEngine.dartExecutor.binaryMessenger, scope)
 
         // 1. Setup the MethodChannel to receive commands from Flutter
         MethodChannel(

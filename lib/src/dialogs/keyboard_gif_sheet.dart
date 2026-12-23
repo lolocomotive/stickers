@@ -3,8 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
-import 'package:stickers/src/globals.dart';
-import 'package:stickers/src/util.dart';
 
 /// Lets the user choose a GIF with their keyboard. Returns its path, the caller must delete it.
 Future<String?> pickKeyboardGif(BuildContext context) => showModalBottomSheet<String>(
@@ -23,28 +21,45 @@ class KeyboardGifSheet extends StatefulWidget {
 }
 
 class _KeyboardGifSheetState extends State<KeyboardGifSheet> {
-  bool _isSaving = false;
-  bool _hasFailed = false;
+  // Not a text field of Flutter, which runs out of memory with large GIFs.
+  static const _channel = MethodChannel("de.loicezt.stickers/keyboard_gif");
 
-  Future<void> _insert(KeyboardInsertedContent content) async {
-    if (_isSaving) return;
-    if (!content.hasData) {
-      setState(() => _hasFailed = true);
-      return;
-    }
-    _isSaving = true;
-    final path = "$tempDir/keyboard_${uid()}.gif";
+  bool _hasFailed = false;
+  bool _isClosing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _channel.setMethodCallHandler(_onCall);
+    _invoke("show");
+  }
+
+  @override
+  void dispose() {
+    _channel.setMethodCallHandler(null);
+    _invoke("hide");
+    super.dispose();
+  }
+
+  Future<void> _invoke(String method) async {
     try {
-      await File(path).writeAsBytes(content.data!);
-    } on FileSystemException catch (e) {
-      debugPrint("Couldn't save the GIF: $e");
-      _isSaving = false;
-      if (mounted) setState(() => _hasFailed = true);
-      return;
+      await _channel.invokeMethod<void>(method);
+    } catch (e) {
+      debugPrint("Couldn't $method the keyboard for GIFs: $e");
     }
-    if (mounted) {
+  }
+
+  /// Called with the path of the GIF, or null if it couldn't be saved.
+  Future<void> _onCall(MethodCall call) async {
+    if (call.method != "received") throw MissingPluginException();
+    final path = call.arguments as String?;
+    if (path == null) {
+      if (mounted) setState(() => _hasFailed = true);
+    } else if (mounted && !_isClosing && ModalRoute.of(context)!.isCurrent) {
+      _isClosing = true;
       Navigator.of(context).pop(path);
     } else {
+      // Closed by the user meanwhile.
       File(path).delete().ignore();
     }
   }
@@ -61,22 +76,21 @@ class _KeyboardGifSheetState extends State<KeyboardGifSheet> {
           children: [
             Text(l10n.keyboardGif, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
-            TextField(
-              autofocus: true,
-              // Only GIFs, no text.
-              inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r"[\s\S]"))],
-              contentInsertionConfiguration: ContentInsertionConfiguration(
-                allowedMimeTypes: const ["image/gif"],
-                onContentInserted: _insert,
-              ),
-              decoration: InputDecoration(
-                filled: true,
-                prefixIcon: const Icon(Icons.gif_box_outlined),
-                hintText: l10n.keyboardGifHint,
-                helperText: l10n.keyboardGifHelp,
-                helperMaxLines: 3,
-                errorText: _hasFailed ? l10n.couldntLoadMedia : null,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+            // Shows the keyboard again if it was hidden.
+            GestureDetector(
+              onTap: () => _invoke("show"),
+              child: InputDecorator(
+                isFocused: true,
+                isEmpty: true,
+                decoration: InputDecoration(
+                  filled: true,
+                  prefixIcon: const Icon(Icons.gif_box_outlined),
+                  hintText: l10n.keyboardGifHint,
+                  helperText: l10n.keyboardGifHelp,
+                  helperMaxLines: 3,
+                  errorText: _hasFailed ? l10n.couldntLoadMedia : null,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                ),
               ),
             ),
           ],
