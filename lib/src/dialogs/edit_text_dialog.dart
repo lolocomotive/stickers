@@ -105,20 +105,28 @@ class _TextEditingDialogState extends State<TextEditingDialog> {
               Padding(
                 padding: const EdgeInsets.only(right: 3.0),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text(
-                    widget.controller.text,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      inherit: false,
-                      fontSize: widget.parent.text.fontSize *
-                          (FontsRegistry.sizeMultiplier(widget.parent.text.fontName) ?? 1),
-                      foreground: Paint()
-                        ..strokeJoin = StrokeJoin.round
-                        ..strokeCap = StrokeCap.round
-                        ..color = widget.parent.text.outlineColor
-                        ..style = PaintingStyle.stroke
-                        ..strokeWidth = widget.parent.text.outlineWidth,
-                      fontFamily: widget.parent.text.fontName,
+                  // Can be longer than the screen, like in the layer.
+                  Flexible(
+                    child: SingleChildScrollView(
+                      primary: false,
+                      physics: const NeverScrollableScrollPhysics(),
+                      clipBehavior: Clip.none,
+                      child: Text(
+                        widget.controller.text,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          inherit: false,
+                          fontSize: widget.parent.text.fontSize *
+                              (FontsRegistry.sizeMultiplier(widget.parent.text.fontName) ?? 1),
+                          foreground: Paint()
+                            ..strokeJoin = StrokeJoin.round
+                            ..strokeCap = StrokeCap.round
+                            ..color = widget.parent.text.outlineColor
+                            ..style = PaintingStyle.stroke
+                            ..strokeWidth = widget.parent.text.outlineWidth,
+                          fontFamily: widget.parent.text.fontName,
+                        ),
+                      ),
                     ),
                   ),
                 ]),

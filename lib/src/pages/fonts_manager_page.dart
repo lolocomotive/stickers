@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
+import 'package:stickers/src/dialogs/app_dialog.dart';
 import 'package:stickers/src/dialogs/delete_confirm_dialog.dart';
 import 'package:stickers/src/fonts_api/fonts_registry.dart';
 import 'package:stickers/src/globals.dart';
@@ -120,7 +121,7 @@ class _EditFontDialogState extends State<EditFontDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
       title: Center(
         child: Text(
           widget.entry.family,
@@ -158,7 +159,7 @@ class GoogleFontsConfirmationDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
       contentPadding: EdgeInsets.fromLTRB(24, 16, 24, 8),
       title: Text(AppLocalizations.of(context)!.privacyNotice),
       content: Column(

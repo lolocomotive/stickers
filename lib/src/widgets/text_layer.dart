@@ -120,50 +120,58 @@ class TextLayerState extends State<TextLayer> with TickerProviderStateMixin {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          GestureDetector(
-            onTap: enableEditing,
-            child: Stack(
+          // Can be longer than the sticker, without being cut off or scrolled.
+          Flexible(
+            child: SingleChildScrollView(
+              primary: false,
+              physics: const NeverScrollableScrollPhysics(),
               clipBehavior: Clip.none,
-              children: [
-                if (widget.text.background.a != 0)
-                  Positioned(
-                    left: -padding,
-                    right: -padding,
-                    top: -padding,
-                    bottom: -padding,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: widget.text.background,
-                        borderRadius: BorderRadius.circular(padding),
+              child: GestureDetector(
+                onTap: enableEditing,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    if (widget.text.background.a != 0)
+                      Positioned(
+                        left: -padding,
+                        right: -padding,
+                        top: -padding,
+                        bottom: -padding,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: widget.text.background,
+                            borderRadius: BorderRadius.circular(padding),
+                          ),
+                        ),
+                      ),
+                    Text(
+                      widget.text.text,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        inherit: false,
+                        fontSize: widget.text.fontSize * (FontsRegistry.sizeMultiplier(widget.text.fontName) ?? 1),
+                        foreground: Paint()
+                          ..strokeJoin = StrokeJoin.round
+                          ..strokeCap = StrokeCap.round
+                          ..color = widget.text.outlineColor
+                          ..style = PaintingStyle.stroke
+                          ..strokeWidth = widget.text.outlineWidth,
+                        fontFamily: widget.text.fontName,
                       ),
                     ),
-                  ),
-                Text(
-                  widget.text.text,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    inherit: false,
-                    fontSize: widget.text.fontSize * (FontsRegistry.sizeMultiplier(widget.text.fontName) ?? 1),
-                    foreground: Paint()
-                      ..strokeJoin = StrokeJoin.round
-                      ..strokeCap = StrokeCap.round
-                      ..color = widget.text.outlineColor
-                      ..style = PaintingStyle.stroke
-                      ..strokeWidth = widget.text.outlineWidth,
-                    fontFamily: widget.text.fontName,
-                  ),
+                    Text(
+                      widget.text.text,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        inherit: false,
+                        fontSize: widget.text.fontSize * (FontsRegistry.sizeMultiplier(widget.text.fontName) ?? 1),
+                        color: widget.text.textColor,
+                        fontFamily: widget.text.fontName,
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  widget.text.text,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    inherit: false,
-                    fontSize: widget.text.fontSize * (FontsRegistry.sizeMultiplier(widget.text.fontName) ?? 1),
-                    color: widget.text.textColor,
-                    fontFamily: widget.text.fontName,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],

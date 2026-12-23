@@ -66,11 +66,16 @@ class _StickerDialogState extends State<StickerDialog> {
                       onPressed: _export,
                       icon: const Icon(Icons.share),
                     ),
-                    const Spacer(),
-                    FilledButton.icon(
-                      onPressed: _edit,
-                      icon: const Icon(Icons.edit),
-                      label: Text(l10n.edit),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: FilledButton.icon(
+                          onPressed: _edit,
+                          icon: const Icon(Icons.edit),
+                          label: Text(l10n.edit, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                      ),
                     ),
                   ],
                 ),

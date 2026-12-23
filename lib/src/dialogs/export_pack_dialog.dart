@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
+import 'package:stickers/src/dialogs/app_dialog.dart';
 import 'package:stickers/src/globals.dart';
 
 class ExportPackDialog extends StatefulWidget {
@@ -16,7 +17,7 @@ class _ExportPackDialogState extends State<ExportPackDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
       title: Text(
         widget.packCount > 1 ? AppLocalizations.of(context)!.exportSelected : AppLocalizations.of(context)!.export,
       ),

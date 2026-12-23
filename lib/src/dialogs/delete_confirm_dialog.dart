@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
+import 'package:stickers/src/dialogs/app_dialog.dart';
 
 class DeleteConfirmDialog extends StatefulWidget {
   /// Asks to confirm deleting the sticker pack named [target].
@@ -17,7 +18,7 @@ class DeleteConfirmDialog extends StatefulWidget {
 class _DeleteConfirmDialogState extends State<DeleteConfirmDialog> {
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
       title: Text(widget.title ?? AppLocalizations.of(context)!.deletePack(widget.target!)),
       actions: [
         TextButton(

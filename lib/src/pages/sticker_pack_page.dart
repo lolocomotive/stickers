@@ -176,6 +176,7 @@ class StickerPackPageState extends State<StickerPackPage> {
           children: [
             Expanded(
               child: DefaultSliverActivity(
+                resizeToAvoidBottomInset: false,
                 nestedScrollViewKey: _nestedKey,
                 pinned: _isSelectionMode,
                 leading: _isSelectionMode
@@ -533,37 +534,39 @@ class StickerPackPageState extends State<StickerPackPage> {
       ),
       builder: (BuildContext context) {
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                child: Text(
-                  AppLocalizations.of(context)!.addAnimatedSticker,
-                  style: Theme.of(context).textTheme.titleLarge,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  child: Text(
+                    AppLocalizations.of(context)!.addAnimatedSticker,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.video_library),
-                title: Text(AppLocalizations.of(context)!.videoGallery),
-                subtitle: Text(AppLocalizations.of(context)!.videoGallerySubtitle),
-                onTap: () => Navigator.of(context).pop(VideoInputMethod.gallery),
-              ),
-              ListTile(
-                leading: const Icon(Icons.folder_open),
-                title: Text(AppLocalizations.of(context)!.videoFile),
-                subtitle: Text(AppLocalizations.of(context)!.videoFileSubtitle),
-                onTap: () => Navigator.of(context).pop(VideoInputMethod.filePicker),
-              ),
-              ListTile(
-                leading: const Icon(Icons.keyboard),
-                title: Text(AppLocalizations.of(context)!.keyboardGif),
-                subtitle: Text(AppLocalizations.of(context)!.keyboardGifSubtitle),
-                onTap: () => Navigator.of(context).pop(VideoInputMethod.keyboard),
-              ),
-              const SizedBox(height: 16),
-            ],
+                ListTile(
+                  leading: const Icon(Icons.video_library),
+                  title: Text(AppLocalizations.of(context)!.videoGallery),
+                  subtitle: Text(AppLocalizations.of(context)!.videoGallerySubtitle),
+                  onTap: () => Navigator.of(context).pop(VideoInputMethod.gallery),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.folder_open),
+                  title: Text(AppLocalizations.of(context)!.videoFile),
+                  subtitle: Text(AppLocalizations.of(context)!.videoFileSubtitle),
+                  onTap: () => Navigator.of(context).pop(VideoInputMethod.filePicker),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.keyboard),
+                  title: Text(AppLocalizations.of(context)!.keyboardGif),
+                  subtitle: Text(AppLocalizations.of(context)!.keyboardGifSubtitle),
+                  onTap: () => Navigator.of(context).pop(VideoInputMethod.keyboard),
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
           ),
         );
       },

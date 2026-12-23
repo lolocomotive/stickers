@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/load_store.dart';
+import 'package:stickers/src/dialogs/app_dialog.dart';
 import 'package:stickers/src/globals.dart';
 
 class ExportStickerDialog extends StatefulWidget {
@@ -30,27 +31,25 @@ class _ExportStickerDialogState extends State<ExportStickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
       title: Text(
         widget.count > 1 ? AppLocalizations.of(context)!.exportSelected : AppLocalizations.of(context)!.exportSticker,
       ),
-      content: SingleChildScrollView(
-        child: RadioGroup<StickerFormat>(
-          groupValue: _selectedFormat,
-          onChanged: (val) {
-            if (val != null) setState(() => _selectedFormat = val);
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: StickerFormat.values.map((format) {
-              return RadioListTile<StickerFormat>(
-                value: format,
-                title: Text(format.label),
-                subtitle: Text(_getFormatDescription(context, format)),
-                contentPadding: EdgeInsets.zero,
-              );
-            }).toList(),
-          ),
+      content: RadioGroup<StickerFormat>(
+        groupValue: _selectedFormat,
+        onChanged: (val) {
+          if (val != null) setState(() => _selectedFormat = val);
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: StickerFormat.values.map((format) {
+            return RadioListTile<StickerFormat>(
+              value: format,
+              title: Text(format.label),
+              subtitle: Text(_getFormatDescription(context, format)),
+              contentPadding: EdgeInsets.zero,
+            );
+          }).toList(),
         ),
       ),
       actions: [

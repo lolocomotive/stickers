@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
+import 'package:stickers/src/dialogs/app_dialog.dart';
 
 class ErrorDialog extends StatelessWidget {
   final String message;
@@ -13,8 +14,7 @@ class ErrorDialog extends StatelessWidget {
         data: Theme.of(context).copyWith(
             colorScheme: ColorScheme.fromSeed(seedColor: Colors.red, brightness: Theme.of(context).brightness),
             brightness: Theme.of(context).brightness),
-        child: AlertDialog(
-          scrollable: true,
+        child: AppDialog(
           title: Text(title),
           content: Text(message),
           actions: [

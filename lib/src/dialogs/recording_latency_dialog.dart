@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
+import 'package:stickers/src/dialogs/app_dialog.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/sound/recording_latency.dart';
 import 'package:stickers/src/sound/sound_service.dart';
@@ -51,8 +52,7 @@ class _RecordingLatencyDialogState extends State<RecordingLatencyDialog> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final hintStyle = theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant);
-    return AlertDialog(
-      scrollable: true,
+    return AppDialog(
       title: Text(l10n.recordingLatency),
       content: Column(
         mainAxisSize: MainAxisSize.min,

@@ -6,6 +6,7 @@ import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/checker_painter.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/data/storage.dart';
+import 'package:stickers/src/dialogs/app_dialog.dart';
 import 'package:stickers/src/dialogs/select_sticker_dialog.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pages/crop_page.dart';
@@ -41,109 +42,106 @@ class _EditPackDialogState extends State<EditPackDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
       title: Text(AppLocalizations.of(context)!.editStickerPack),
-      content: SingleChildScrollView(
-        child: Column(
-          children: [
-            Container(
-              margin: EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(10)),
-              clipBehavior: Clip.antiAlias,
-              height: 150,
-              width: 150,
-              child: CustomPaint(
-                painter: CheckerPainter(context),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: _changeTrayIcon,
-                  child: Stack(
-                    children: [
-                      if (widget.pack.trayIcon != null || widget.pack.stickers.isNotEmpty)
-                        Image.file(
-                          File(widget.pack.trayIcon ?? widget.pack.stickers.first.source),
-                        ),
-                      Center(
-                        child: Container(
-                          padding: EdgeInsets.fromLTRB(4, 0, 4, 0),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.surface.withAlpha(130),
-                            borderRadius: BorderRadius.circular(100),
-                          ),
-                          child: OutlinedButton(
-                            onPressed: _changeTrayIcon,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 12.0),
-                                  child: Icon(Icons.edit),
-                                ),
-                                Text(AppLocalizations.of(context)!.edit),
-                              ],
-                            ),
-                          ),
-                        ),
-                      )
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Form(
-              autovalidateMode: AutovalidateMode.onUserInteraction,
-              key: _formKey,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+      content: Column(
+        children: [
+          Container(
+            margin: EdgeInsets.only(bottom: 16),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(10)),
+            clipBehavior: Clip.antiAlias,
+            height: 150,
+            width: 150,
+            child: CustomPaint(
+              painter: CheckerPainter(context),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: _changeTrayIcon,
+                child: Stack(
                   children: [
-                    TextFormField(
-                      validator: (v) => titleValidator(v, context),
-                      controller: _nameController,
-                      decoration: InputDecoration(
-                        label: Text(AppLocalizations.of(context)!.packTitle),
+                    if (widget.pack.trayIcon != null || widget.pack.stickers.isNotEmpty)
+                      Image.file(
+                        File(widget.pack.trayIcon ?? widget.pack.stickers.first.source),
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
-                    ),
-                    TextFormField(
-                      validator: (v) => authorValidator(v, context),
-                      controller: _authorController,
-                      decoration: InputDecoration(
-                        label: Text(AppLocalizations.of(context)!.author),
-                      ),
-                    ),
-                    if (_showMore)
-                      TextFormField(
-                        keyboardType: TextInputType.url,
-                        controller: _publisherURLController,
-                        validator: _urlValidator,
-                        decoration: InputDecoration(
-                          label: Text(AppLocalizations.of(context)!.publisherWebsite),
+                    Center(
+                      child: Container(
+                        padding: EdgeInsets.fromLTRB(4, 0, 4, 0),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surface.withAlpha(130),
+                          borderRadius: BorderRadius.circular(100),
+                        ),
+                        child: OutlinedButton(
+                          onPressed: _changeTrayIcon,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(right: 12.0),
+                                child: Icon(Icons.edit),
+                              ),
+                              Flexible(child: Text(AppLocalizations.of(context)!.edit)),
+                            ],
+                          ),
                         ),
                       ),
-                    if (_showMore)
-                      TextFormField(
-                        keyboardType: TextInputType.url,
-                        controller: _privacyPolicyURLController,
-                        validator: _urlValidator,
-                        decoration: InputDecoration(
-                          label: Text(AppLocalizations.of(context)!.privacyPolicyWebsite),
-                        ),
-                      ),
-                    if (_showMore)
-                      TextFormField(
-                        keyboardType: TextInputType.url,
-                        controller: _licenseAgreementURLController,
-                        validator: _urlValidator,
-                        decoration: InputDecoration(
-                          label: Text(AppLocalizations.of(context)!.licenseAgreementWebsite),
-                        ),
-                      ),
+                    )
                   ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+          Form(
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  validator: (v) => titleValidator(v, context),
+                  controller: _nameController,
+                  decoration: InputDecoration(
+                    label: Text(AppLocalizations.of(context)!.packTitle),
+                  ),
+                ),
+                TextFormField(
+                  validator: (v) => authorValidator(v, context),
+                  controller: _authorController,
+                  decoration: InputDecoration(
+                    label: Text(AppLocalizations.of(context)!.author),
+                  ),
+                ),
+                if (_showMore)
+                  TextFormField(
+                    keyboardType: TextInputType.url,
+                    controller: _publisherURLController,
+                    validator: _urlValidator,
+                    decoration: InputDecoration(
+                      label: Text(AppLocalizations.of(context)!.publisherWebsite),
+                    ),
+                  ),
+                if (_showMore)
+                  TextFormField(
+                    keyboardType: TextInputType.url,
+                    controller: _privacyPolicyURLController,
+                    validator: _urlValidator,
+                    decoration: InputDecoration(
+                      label: Text(AppLocalizations.of(context)!.privacyPolicyWebsite),
+                    ),
+                  ),
+                if (_showMore)
+                  TextFormField(
+                    keyboardType: TextInputType.url,
+                    controller: _licenseAgreementURLController,
+                    validator: _urlValidator,
+                    decoration: InputDecoration(
+                      label: Text(AppLocalizations.of(context)!.licenseAgreementWebsite),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
       actions: [
         if (!_showMore)
@@ -200,7 +198,7 @@ class TrayIconMethodSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
       title: Text(AppLocalizations.of(context)!.changePackIcon),
       content: Column(
         mainAxisSize: MainAxisSize.min,

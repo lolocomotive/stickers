@@ -111,6 +111,7 @@ class StickerPacksPageState extends State<StickerPacksPage> {
         }
       },
       child: DefaultSliverActivity(
+        resizeToAvoidBottomInset: false,
         nestedScrollViewKey: _nestedKey,
         pinned: _isSelectionMode,
         leading: _isSelectionMode
@@ -210,13 +211,14 @@ class StickerPacksPageState extends State<StickerPacksPage> {
                 ],
               ),
         child: packs.isEmpty
-            ? Padding(
+            ? SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(8, 36, 8, 0),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
                       AppLocalizations.of(context)!.noPacks,
+                      textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
                     Opacity(

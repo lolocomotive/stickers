@@ -58,6 +58,9 @@ class DefaultSliverActivity extends StatelessWidget {
   final GlobalKey<NestedScrollViewState>? nestedScrollViewKey;
   final bool? pinned;
 
+  /// Should be false for pages without text fields, as a keyboard then belongs to a dialog above them.
+  final bool? resizeToAvoidBottomInset;
+
   const DefaultSliverActivity({
     required this.child,
     super.key,
@@ -70,6 +73,7 @@ class DefaultSliverActivity extends StatelessWidget {
     this.fab,
     this.nestedScrollViewKey,
     this.pinned,
+    this.resizeToAvoidBottomInset,
   });
 
   @override
@@ -82,6 +86,7 @@ class DefaultSliverActivity extends StatelessWidget {
         );
     return DefaultActivity(
       fab: fab,
+      resizeToAvoidBottomInset: resizeToAvoidBottomInset,
       child: NestedScrollView(
         key: nestedScrollViewKey,
         floatHeaderSlivers: true,

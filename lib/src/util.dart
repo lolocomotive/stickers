@@ -189,7 +189,11 @@ Future<void> importPacksWithProgress(NavigatorState navigator, List<String> path
   if (imported.isEmpty || !navigator.mounted) return;
   ScaffoldMessenger.of(navigator.context).showSnackBar(
     SnackBar(
-      content: Text(AppLocalizations.of(navigator.context)!.packsImported(imported.length, imported.first.title)),
+      content: Text(
+        AppLocalizations.of(navigator.context)!.packsImported(imported.length, imported.first.title),
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+      ),
       behavior: SnackBarBehavior.floating,
     ),
   );

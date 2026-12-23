@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
+import 'package:stickers/src/dialogs/app_dialog.dart';
 import 'package:stickers/src/fonts_api/fonts_models.dart';
 import 'package:stickers/src/fonts_api/fonts_registry.dart';
 import 'package:stickers/src/fonts_api/google_fonts.dart';
@@ -186,7 +187,7 @@ class _DownloadFontDialogState extends State<DownloadFontDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
       title: Text(AppLocalizations.of(context)!.downloadItem(widget.widget.font.family)),
       actions: [
         TextButton(

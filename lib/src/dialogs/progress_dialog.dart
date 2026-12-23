@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:stickers/src/dialogs/app_dialog.dart';
 
 /// Faster tasks don't show a dialog, which would only flash.
 const _delay = Duration(milliseconds: 300);
@@ -50,7 +51,7 @@ class _ProgressDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
-      child: AlertDialog(
+      child: AppDialog(
         title: Text(title),
         content: ValueListenableBuilder(
           valueListenable: state,

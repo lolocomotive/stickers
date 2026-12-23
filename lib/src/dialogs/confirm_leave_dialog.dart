@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
+import 'package:stickers/src/dialogs/app_dialog.dart';
 
 class ConfirmLeaveDialog extends StatelessWidget {
   const ConfirmLeaveDialog({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
       title: Text(AppLocalizations.of(context)!.leaveEditor),
       content: Text(AppLocalizations.of(context)!.editsNotSaved),
       actions: [

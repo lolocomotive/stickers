@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
+import 'package:stickers/src/dialogs/app_dialog.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/util.dart';
 
@@ -18,7 +19,7 @@ class EditQuickmodeDefaultsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
       title: Text(AppLocalizations.of(context)!.editDefaults),
       content: Form(
         key: _formkey,
